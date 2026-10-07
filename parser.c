@@ -1,0 +1,435 @@
+#include <stdlib.h>
+
+#include "error.h"
+#include "parser.h"
+#include "scanner.h"
+
+static Token *token_ptr;
+static uint32_t tokens_count;
+static uint32_t tokens_remaining;
+
+void set_tokens(Token *tokens, uint32_t count) {
+  token_ptr = tokens;
+  tokens_count = count;
+  tokens_remaining = count;
+}
+
+Token *next_token() {
+  if (tokens_remaining == 0) {
+    fprintf(stderr, "Unexpectedly ran out of tokens\n");
+    error_exit(SYNTAX_ERR);
+  }
+
+  tokens_remaining--;
+  return token_ptr++;
+}
+
+void unget_token() {
+  token_ptr--;
+  tokens_remaining++;
+
+  if (tokens_remaining > tokens_count) {
+    fprintf(stderr, "Tried to unget a nonexistent token\n");
+    error_exit(SYNTAX_ERR);
+  }
+}
+
+Token *peek_token() {
+  if (tokens_remaining == 0) {
+    next_token(); // reuse error message
+  }
+
+  return token_ptr;
+}
+
+Token *peek_nth_token(uint32_t n) {
+  if (n > tokens_remaining) {
+    return NULL;
+  }
+
+  token_ptr += n;
+  Token *t = token_ptr;
+  token_ptr -= n;
+
+  return t;
+}
+
+void *checked_malloc(long size) {
+  void *allocation = malloc(size);
+  if (allocation == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+  return allocation;
+}
+
+void cmp_token_type(Token *token, TokenType expected) {
+  if (token->type != expected) {
+    error_at(SYNTAX_ERR, token->line, token->column, "Expected %s got %s\n",
+             stringify_token(expected), stringify_token(token->type));
+  }
+}
+
+ExpressionType parse_type() {
+  Token *token = next_token();
+  switch (token->type) {
+  case KEYWORD_INT:
+    return IntExpr;
+  case KEYWORD_DOUBLE:
+    return DoubleExpr;
+  case KEYWORD_STRING:
+    return StringExpr;
+  case KEYWORD_UNIT:
+    return UnitExpr;
+  default:
+    error_at(SYNTAX_ERR, token->line, token->column,
+             "Expected one of `Int`, `Double`, `String`, `Unit` got %s\n",
+             stringify_token(token->type));
+  }
+
+  // unreachable
+  return UnitExpr;
+}
+
+ExpressionType parse_maybe_type() {
+  if (next_token()->type == SYMBOL_DOUBLE_DOTS) {
+    return parse_type();
+  } else {
+    unget_token();
+    return UnknownExpr;
+  }
+}
+
+Expression *parse_expression() { unimplemented(); }
+
+Expression *parse_expression_maybe() {
+  // return NULL if there is no expression
+  unimplemented();
+
+  return parse_expression();
+}
+
+void free_expression(Expression *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  unimplemented();
+}
+
+void free_statements(Statement *data) {
+  switch (data->kind) {
+  case ExpressionStmt:
+    free_expression(data->value.expression);
+    break;
+  case DeclarationStmt:
+    free_expression(data->value.declaration->value);
+    break;
+  case AssignmentStmt:
+    free_expression(data->value.assignment->value);
+    break;
+  case ConditionalStmt:
+    free_expression(data->value.conditional->condition);
+    free_statements(data->value.conditional->true_branch);
+    free_statements(data->value.conditional->false_branch);
+    break;
+  case WhileStmt:
+    free_expression(data->value.whileStmt->condition);
+    free_statements(data->value.whileStmt->body);
+    break;
+  case ReturnStmt:
+    free_expression(data->value.returnStmt->value);
+    break;
+  }
+
+  free(data);
+}
+
+void alloc_statement(Statement **stmt, void **inner, StatementKind kind) {
+  *stmt = checked_malloc(sizeof(Statement));
+
+  unsigned long inner_size = 0;
+  switch (kind) {
+  case ExpressionStmt:
+    // allocated in `parse_expression`
+    inner_size = 0;
+    break;
+  case DeclarationStmt:
+    inner_size = sizeof(Declaration);
+    break;
+  case AssignmentStmt:
+    inner_size = sizeof(Assignment);
+    break;
+  case ConditionalStmt:
+    inner_size = sizeof(Conditional);
+    break;
+  case WhileStmt:
+    inner_size = sizeof(While);
+    break;
+  case ReturnStmt:
+    inner_size = sizeof(Return);
+    break;
+  }
+
+  **stmt = (Statement){0};
+  if (inner_size != 0) {
+    *inner = checked_malloc(inner_size);
+    (*stmt)->value.ptr = *inner;
+  }
+
+  (*stmt)->kind = kind;
+}
+
+Statement *parse_statements();
+
+Statement *parse_declaration() {
+  Token *token = next_token();
+  bool constant = false;
+  if (token->type == KEYWORD_VAL) {
+    constant = true;
+  } else if (token->type != KEYWORD_VAR) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  // FIXME: tady mi nejak nesedi LL gramatika
+
+  token = next_token();
+  cmp_token_type(token, TOKEN_IDENTIFIER);
+  char *id = token->attribute;
+  ExpressionType type = parse_maybe_type();
+
+  cmp_token_type(next_token(), SYMBOL_ASSIGN);
+
+  Expression *val = parse_expression();
+
+  Statement *stmt;
+  Declaration *dec;
+  alloc_statement(&stmt, (void **)&dec, DeclarationStmt);
+  *dec = (Declaration){constant, id, type, val};
+
+  return stmt;
+}
+
+Statement *parse_assignment() {
+  Token *id_token = next_token();
+  cmp_token_type(id_token, TOKEN_IDENTIFIER);
+  char *id = id_token->attribute;
+
+  cmp_token_type(next_token(), SYMBOL_ASSIGN);
+
+  Expression *val = parse_expression();
+
+  Statement *stmt;
+  Assignment *assign;
+  alloc_statement(&stmt, (void **)&assign, AssignmentStmt);
+  *assign = (Assignment){id, val};
+
+  return stmt;
+}
+
+Statement *parse_if() {
+  cmp_token_type(next_token(), KEYWORD_IF);
+  Expression *condition = parse_expression();
+  cmp_token_type(next_token(), KEYWORD_THEN);
+  Statement *true_body = parse_statements();
+  cmp_token_type(next_token(), KEYWORD_ELSE);
+  Statement *false_body = parse_statements();
+
+  Statement *stmt;
+  Conditional *ifStmt;
+  alloc_statement(&stmt, (void **)&ifStmt, ConditionalStmt);
+  *ifStmt = (Conditional){condition, true_body, false_body};
+
+  return stmt;
+}
+
+Statement *parse_while() {
+  cmp_token_type(next_token(), KEYWORD_WHILE);
+  Expression *condition = parse_expression();
+  cmp_token_type(next_token(), KEYWORD_DO);
+  Statement *body = parse_statements();
+
+  Statement *stmt;
+  While *whileStmt;
+  alloc_statement(&stmt, (void **)&whileStmt, WhileStmt);
+  *whileStmt = (While){condition, body};
+
+  return stmt;
+}
+
+Statement *parse_return() {
+  cmp_token_type(next_token(), KEYWORD_RETURN);
+  Expression *val = parse_expression_maybe();
+
+  Statement *stmt;
+  Return *retStmt;
+  alloc_statement(&stmt, (void **)&retStmt, ReturnStmt);
+  *retStmt = (Return){val};
+  return stmt;
+}
+
+Statement *parse_expression_stmt() {
+  Statement *stmt;
+  alloc_statement(&stmt, NULL, ExpressionStmt);
+  stmt->value.expression = parse_expression();
+
+  return stmt;
+}
+
+Statement *parse_statement() {
+  switch (peek_token()->type) {
+  case KEYWORD_VAR:
+  case KEYWORD_VAL:
+    return parse_declaration();
+  case TOKEN_IDENTIFIER:
+    if (peek_nth_token(1) != NULL && peek_nth_token(1)->type == SYMBOL_ASSIGN) {
+      return parse_assignment();
+    } else {
+      return parse_expression_stmt();
+    }
+  case KEYWORD_IF:
+    return parse_if();
+  case KEYWORD_WHILE:
+    return parse_while();
+  case KEYWORD_RETURN:
+    return parse_return();
+  default:
+    return parse_expression_stmt();
+  }
+
+  // unreachable
+  error_exit(INTERNAL_ERR);
+}
+
+Statement *parse_statements() {
+  cmp_token_type(next_token(), INDENT);
+  Statement *head = parse_statement();
+  Statement *tail = head;
+
+  while (peek_token()->type != DEDENT) {
+    tail->next = parse_statement();
+    tail = tail->next;
+  }
+  next_token(); // consume dedent
+
+  return head;
+}
+
+void free_params(FnParam *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  FnParam *next = data->next;
+  free(data);
+  free_params(next);
+}
+
+FnParam *parse_params() {
+  Token *token = next_token();
+  cmp_token_type(token, SYMBOL_OPENING_ROUND_BRACKET);
+
+  token = next_token();
+  if (token->type == SYMBOL_CLOSING_ROUND_BRACKET) {
+    return NULL;
+  }
+
+  FnParam *dummy_head = checked_malloc(sizeof(FnParam));
+  FnParam *tail = dummy_head;
+
+  do {
+    FnParam *param = checked_malloc(sizeof(FnParam));
+    tail->next = param;
+    tail = param;
+
+    cmp_token_type(token, TOKEN_IDENTIFIER);
+    param->id = token->attribute;
+
+    token = next_token();
+    cmp_token_type(token, SYMBOL_DOUBLE_DOTS);
+
+    param->type = parse_type();
+  } while ((token = next_token())->type == SYMBOL_COMMA &&
+           (token = next_token()));
+
+  cmp_token_type(token, SYMBOL_CLOSING_ROUND_BRACKET);
+
+  FnParam *out = dummy_head->next;
+  free(dummy_head);
+  return out;
+}
+
+void free_fn_defs(FnDef *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  FnDef *next = data->next;
+  if (data->params != NULL) {
+    free_params(data->params);
+  }
+
+  free_statements(data->body);
+  free(data);
+  free_fn_defs(next);
+}
+
+FnDef *parse_fn_def() {
+  Token *token = next_token();
+  bool is_main = false;
+  if (token->type == TOKEN_MAIN) {
+    is_main = true;
+    token = next_token();
+  }
+
+  cmp_token_type(token, KEYWORD_DEF);
+  token = next_token();
+  cmp_token_type(token, TOKEN_IDENTIFIER);
+  char *id = token->attribute;
+
+  FnParam *params = parse_params();
+  ExpressionType return_type = parse_maybe_type();
+
+  token = next_token();
+  cmp_token_type(token, SYMBOL_ASSIGN);
+
+  Statement *body = NULL;
+  if (peek_token()->type == INDENT) {
+    body = parse_statements();
+  } else {
+    body = parse_expression_stmt();
+  }
+
+  FnDef *def = checked_malloc(sizeof(FnDef));
+  *def = (FnDef){NULL, id, params, return_type, body};
+  return def;
+}
+
+FnDef *parse_fn_defs() {
+  FnDef *head = parse_fn_def();
+  FnDef *tail = head;
+
+  while (true) {
+    Token *token = peek_token();
+    if (token->type != KEYWORD_DEF && token->type != TOKEN_MAIN) {
+      break;
+    }
+    tail->next = parse_fn_def();
+    tail = tail->next;
+  }
+
+  return head;
+}
+
+Program parse_program(Token *tokens, uint32_t token_count) {
+  set_tokens(tokens, token_count);
+
+  cmp_token_type(next_token(), SYMBOL_IMPORT_IFJ26);
+
+  FnDef *fns = parse_fn_defs();
+
+  cmp_token_type(next_token(), TOKEN_EOF);
+
+  return (Program){
+      fns,
+  };
+}
