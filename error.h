@@ -21,8 +21,8 @@
 #define INTERNAL_ERR 99
 
 // user defined
-#define UNIMPLEMENTED_ERR 40
-#define ASSERTION_ERR 41
+#define UNIMPLEMENTED_ERR 50
+#define ASSERTION_ERR 51
 
 // Funkcia, ktora vie uvolnit dany kusok pamate (napr. free)
 typedef void (*CleanupFunc)(void *data);
