@@ -12,6 +12,7 @@
 #include <ctype.h>
 #include <stdbool.h>
 #include <limits.h>
+#include <errno.h>
 
 // Struktura pre mapovanie klucovych slov
 typedef struct {
@@ -43,6 +44,9 @@ static const KeywordMap keywords[] = {
     {"int", TOKEN_INT},
     {"double", TOKEN_DOUBLE},
     {"string", TOKEN_STRING},
+    {"true", TOKEN_TRUE},
+    {"false", TOKEN_FALSE},
+    {"null", TOKEN_NULL},
     {NULL, 0}
 };
 
@@ -116,31 +120,33 @@ char *read_identifier(FILE *file, int first_char, int *current_column) {
     // Alokujeme si pamiatku na zaciatok
     char *buffer = malloc(capacity * sizeof(char));
     if (buffer == NULL) {
-        printf("Chyba: nepodarilo sa alokovat pamat!\n");
+        fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
         error_exit(99);
     }
     // Zaregistrujeme buffer, aby sa uvolnil pri chybe
     register_cleanup(free, buffer);
 
     buffer[length++] = (char)first_char;
-    bool isNumber = true;
-    bool isDecimal = false;
+    bool isNumber = (first_char >= '0' && first_char <= '9');
     int c;
     while ((c = getc(file)) != EOF) {
         (*current_column)++;
 
-        if (c == '.') isDecimal = true;
+        // Znamienko exponentu patri len hned za 'e'/'E' v cisle (napr. 1.5e-2)
+        bool isExpSign = isNumber && (c == '+' || c == '-') &&
+                         (buffer[length - 1] == 'e' || buffer[length - 1] == 'E');
 
-        if (!(c >= '0' && c <= '9')) isNumber = false;
-
-        if (isNumber == true && isDecimal == false &&
-            abs(atoi(buffer)) >= INT_MAX) error_exit(1);
-
-        // Ak to uz nie je pismeno, cislo ani podtrznik, tak koncime slovo
-        if (!isalnum(c) && c != '_') {
+        // Ak to uz nie je pismeno, cislo, podtrznik, bodka v cisle alebo znamienko exponentu, koncime slovo
+        // (bodka patri len cislam, inak napr. obj.method)
+        if (!(isalnum(c) || c == '_' || (isNumber && c == '.') || isExpSign)) {
             ungetc(c, file); // vratime ten znak spat do suboru
             (*current_column)--;
             break;
+        }
+
+        // Pismeno v cisle (mimo 'e' exponentu) konci jeho platnost ako cisla
+        if (isNumber && isalpha(c) && c != 'e' && c != 'E') {
+            isNumber = false;
         }
 
         // Realokacia ak je buffer prilis maly
@@ -149,7 +155,7 @@ char *read_identifier(FILE *file, int first_char, int *current_column) {
             unregister_cleanup(buffer); // realloc moze uvolnit stary pointer
             char *new_buffer = realloc(buffer, capacity * sizeof(char));
             if (new_buffer == NULL) {
-                printf("Chyba pri realokacii pamate!\n");
+                fprintf(stderr, "Chyba pri realokacii pamate!\n");
                 register_cleanup(free, buffer); // zaregistrujeme spat, uvolni sa v error_exit
                 error_exit(99);
             }
@@ -164,6 +170,14 @@ char *read_identifier(FILE *file, int first_char, int *current_column) {
     return buffer;
 }
 
+// Zisti hodnotu hexadescimalnej cislice, -1 ak to nie je hexa cislica
+static int hex_value(int c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
 // Funkcia na citanie textoveho retazca v úvodzovkách
 char *read_string(FILE *file, int *current_line, int *current_column) {
     int capacity = 32;
@@ -172,7 +186,7 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
 
     char *buffer = malloc(capacity * sizeof(char));
     if (buffer == NULL) {
-        printf("Chyba pamate pri stringu!\n");
+        fprintf(stderr, "Chyba pamate pri stringu!\n");
         error_exit(99);
     }
     register_cleanup(free, buffer);
@@ -213,6 +227,22 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
                 case 't':
                     c = '\t';
                     break;
+                case 'x': {
+                    // Hexadecimalna escape sekvencia \xNN
+                    int h1 = getc(file);
+                    (*current_column)++;
+                    int h2 = getc(file);
+                    (*current_column)++;
+                    int v1 = hex_value(h1);
+                    int v2 = hex_value(h2);
+                    if (v1 < 0 || v2 < 0) {
+                        fprintf(stderr, "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
+                                *current_line);
+                        error_exit(1); // buffer sa uvolni v error_exit
+                    }
+                    c = (char)(v1 * 16 + v2);
+                    break;
+                }
                 default:
                     error_exit(1); // buffer sa uvolni v error_exit
             }
@@ -239,6 +269,78 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
     buffer[length] = '\0';
     unregister_cleanup(buffer); // buffer odteraz vlastni volajuci
     return buffer;
+}
+
+// Funkcia na citanie viacriadkoveho textoveho retazca """  """ (bez escape sekvencii)
+char *read_multiline_string(FILE *file, int *current_line, int *current_column) {
+    int capacity = 32;
+    int length = 0;
+    int quote_run = 0; // pocet po sebe iducich uvodzoviek
+
+    char *buffer = malloc(capacity * sizeof(char));
+    if (buffer == NULL) {
+        fprintf(stderr, "Chyba pamate pri stringu!\n");
+        error_exit(99);
+    }
+    register_cleanup(free, buffer);
+
+    int c;
+    while ((c = getc(file)) != EOF) {
+        (*current_column)++;
+
+        // Ked narazime na novy riadok, musime si to posunut (multiline string moze mat viac riadkov)
+        if (c == '\n') {
+            (*current_line)++;
+            *current_column = 1;
+        }
+
+        // Tri po sebe iduce uvodzovky koncia string
+        if (c == '"') {
+            quote_run++;
+            if (quote_run == 3) {
+                buffer[length] = '\0'; // prve dve uvodzovky sme neulozili, string konci
+                unregister_cleanup(buffer);
+                return buffer;
+            }
+            continue; // prvu a druhu uvodzovku este neukladame (mozu byt zaciatkom konca)
+        }
+
+        // Dopredu pridame pripadne pockane uvodzovky
+        while (quote_run > 0) {
+            if (length + 1 >= capacity) {
+                capacity = capacity * 2;
+                unregister_cleanup(buffer);
+                char *new_buffer = realloc(buffer, capacity * sizeof(char));
+                if (new_buffer == NULL) {
+                    register_cleanup(free, buffer);
+                    fprintf(stderr, "Chyba pri realokacii pamate!\n");
+                    error_exit(99);
+                }
+                buffer = new_buffer;
+                register_cleanup(free, buffer);
+            }
+            buffer[length++] = '"';
+            quote_run--;
+        }
+
+        if (length + 1 >= capacity) {
+            capacity = capacity * 2;
+            unregister_cleanup(buffer);
+            char *new_buffer = realloc(buffer, capacity * sizeof(char));
+            if (new_buffer == NULL) {
+                register_cleanup(free, buffer);
+                fprintf(stderr, "Chyba pri realokacii pamate!\n");
+                error_exit(99);
+            }
+            buffer = new_buffer;
+            register_cleanup(free, buffer);
+        }
+        buffer[length++] = (char)c;
+    }
+
+    // EOF pred ukoncovacim """
+    fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
+    error_exit(1);
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
@@ -332,9 +434,30 @@ int get_token(Token *token, FILE *file, int *current_line, int *current_column) 
         int token_line = *current_line;
         int token_indent = *current_column - 1;
 
-        // Ked zacina uvodzovka, je to string
+        // Ked zacina uvodzovka, je to string (klasicky "" alebo viacriadkovy """")
         if (c == '"') {
-            char *lexeme = read_string(file, current_line, current_column);
+            bool multiline = false;
+            int next1 = getc(file);
+            (*current_column)++;
+            if (next1 == '"') {
+                int next2 = getc(file);
+                (*current_column)++;
+                if (next2 == '"') {
+                    multiline = true;
+                } else {
+                    ungetc(next2, file); // platilo: "" a nasleduje dalsi znak
+                    (*current_column)--;
+                }
+            }
+
+            char *lexeme;
+            if (multiline) {
+                lexeme = read_multiline_string(file, current_line, current_column);
+            } else {
+                ungetc(next1, file); // vratime prvy znak obsahu, precita ho read_string
+                (*current_column)--;
+                lexeme = read_string(file, current_line, current_column);
+            }
             token->type = TYPE_STRING;
             token->line = token_line;
             token->indent = token_indent;
@@ -342,10 +465,12 @@ int get_token(Token *token, FILE *file, int *current_line, int *current_column) 
             return 1;
         }
 
-        // Kontrola komentárov (zacinaju s //)
+        // Kontrola komentarov a delenia (zacina s /)
         if (c == '/') {
             int next = getc(file);
             (*current_column)++;
+
+            // Riadkovy komentar //
             if (next == '/') {
                 int comment_c;
                 // Citame az kym nepride novy riadok alebo koniec suboru
@@ -355,11 +480,74 @@ int get_token(Token *token, FILE *file, int *current_line, int *current_column) 
                 if (comment_c == '\n') {
                     (*current_line)++;
                     *current_column = 1;
+                    g_foundIndent = true; // komentar zozral novy riadok - reset indentovania
+                    g_spaceCount = 0;
                 }
                 continue; // preskocime cely komentar a ideme dalej
             }
+
+            // Blokovy komentar /* */ - moze byt vnoreny
+            if (next == '*') {
+                int depth = 1;
+                bool hasNewline = false;
+                int prev = 0;
+                int cc;
+                while (depth > 0 && (cc = getc(file)) != EOF) {
+                    (*current_column)++;
+                    if (cc == '\n') {
+                        hasNewline = true;
+                        (*current_line)++;
+                        *current_column = 1;
+                    }
+                    if (prev == '*' && cc == '/') {
+                        depth--; // koniec vnorenia
+                        cc = 0;
+                    } else if (prev == '/' && cc == '*') {
+                        depth++; // zaciatok vnorenia
+                        cc = 0;
+                    }
+                    prev = cc;
+                }
+                if (depth > 0) {
+                    fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n", token_line);
+                    error_exit(1);
+                }
+                if (hasNewline) {
+                    // Komentar s novym riadkom sa chova ako koniec riadku -
+                    // za nim mozu byt do konca riadku len biele miesta
+                    int rest;
+                    while ((rest = getc(file)) != '\n' && rest != EOF) {
+                        (*current_column)++;
+                        if (rest == '\t') {
+                            fprintf(stderr, "Chyba: tabulator na riadku %d!\n", *current_line);
+                            error_exit(1);
+                        }
+                        if (!isspace(rest)) {
+                            fprintf(stderr, "Chyba: token za koncom viacriadkoveho komentara (riadok %d)!\n",
+                                    *current_line);
+                            error_exit(1);
+                        }
+                    }
+                    if (rest == '\n') {
+                        (*current_line)++;
+                        *current_column = 1;
+                        g_foundIndent = true; // zacina novy riadok
+                        g_spaceCount = 0;
+                    }
+                    continue;
+                }
+                // In-line blokovy komentar sa chova ako jeden biely znak
+                continue;
+            }
+
+            // Inak je to delenie /
             ungetc(next, file);
             (*current_column)--;
+            token->type = SYMBOL_DIVIDE;
+            token->attribute = NULL;
+            token->line = token_line;
+            token->indent = token_indent;
+            return 1;
         }
 
         // Ak to zacina pismenom alebo podtrzikom, je to bud klucove slovo alebo identifikator
@@ -378,13 +566,25 @@ int get_token(Token *token, FILE *file, int *current_line, int *current_column) 
             return 1;
         }
 
-        // Ak to zacina cislom, zatial to beriem ako obycajny INT
+        // Ak to zacina cislom, je to INT alebo DOUBLE (bodka/exponent)
         if (c >= '0' && c <= '9') {
             char *lexeme = read_identifier(file, c, current_column);
-            token->type = TYPE_INT;
+            bool isDouble = strchr(lexeme, '.') != NULL ||
+                            strchr(lexeme, 'e') != NULL || strchr(lexeme, 'E') != NULL;
+            token->type = isDouble ? TYPE_DOUBLE : TYPE_INT;
             token->line = token_line;
             token->indent = token_indent;
             token->attribute = lexeme;
+            if (!isDouble) {
+                // kontrola pretecenia celeho cisla
+                char *end = NULL;
+                long value = strtol(lexeme, &end, 10);
+                if (end == lexeme || *end != '\0' || errno == ERANGE || value > INT_MAX) {
+                    fprintf(stderr, "Chyba: nespravny alebo prevelky integer '%s' na riadku %d!\n",
+                            lexeme, token_line);
+                    error_exit(1);
+                }
+            }
             return 1;
         }
 
@@ -495,34 +695,64 @@ int get_token(Token *token, FILE *file, int *current_line, int *current_column) 
                 token->line = token_line;
                 token->indent = token_indent;
                 return 1;
-            case '@':
-                int m = getc(file);
-                if (m != 'm') {
-                    ungetc(m, file);
-                }
-                int a = getc(file);
-                if (a != 'a') {
-                    ungetc(a, file);
-                    ungetc(m, file);
-                }
-                int i = getc(file);
-                if (i != 'i') {
-                    ungetc(i, file);
-                    ungetc(a, file);
-                    ungetc(m, file);
-                }
-                int n = getc(file);
-                if (n != 'n') {
-                    ungetc(n, file);
-                    ungetc(i, file);
-                    ungetc(a, file);
-                    ungetc(m, file);
+            case '@': {
+                // Ocakavame presne @main, inak lexikalna chyba
+                const char *word = "main";
+                for (int w = 0; word[w] != '\0'; w++) {
+                    int ch = getc(file);
+                    (*current_column)++;
+                    if (ch != word[w]) {
+                        fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n", token_line);
+                        error_exit(1);
+                    }
                 }
                 token->type = SYMBOL_MAIN;
                 token->attribute = NULL;
                 token->line = token_line;
                 token->indent = token_indent;
                 return 1;
+            }
+            case '!': {
+                int next = getc(file);
+                (*current_column)++;
+                if (next == '=') {
+                    token->type = SYMBOL_NOT_EQUALS;
+                } else {
+                    ungetc(next, file);
+                    (*current_column)--;
+                    token->type = SYMBOL_NOT;
+                }
+                token->attribute = NULL;
+                token->line = token_line;
+                token->indent = token_indent;
+                return 1;
+            }
+            case '&': {
+                int next = getc(file);
+                (*current_column)++;
+                if (next != '&') {
+                    fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n", token_line);
+                    error_exit(1);
+                }
+                token->type = SYMBOL_AND;
+                token->attribute = NULL;
+                token->line = token_line;
+                token->indent = token_indent;
+                return 1;
+            }
+            case '|': {
+                int next = getc(file);
+                (*current_column)++;
+                if (next != '|') {
+                    fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n", token_line);
+                    error_exit(1);
+                }
+                token->type = SYMBOL_OR;
+                token->attribute = NULL;
+                token->line = token_line;
+                token->indent = token_indent;
+                return 1;
+            }
             default:
                 error_exit(1);
         }
@@ -577,7 +807,7 @@ Tokens get_tokens(FILE *file) {
     tokens.length = 0;
     tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
     if (tokens.arrayPtr == NULL) {
-        printf("Chyba: nepodarilo sa alokovat pamat!\n");
+        fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
         error_exit(99);
     }
     // Zaregistrujeme, aby sa pole tokenov (aj atributy) uvolnilo pri chybe
@@ -590,7 +820,7 @@ Tokens get_tokens(FILE *file) {
             tokens.capacity = tokens.capacity * 2;
             Token *new_buffer = realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
             if (new_buffer == NULL) {
-                printf("Chyba pri realokacii pamate!\n");
+                fprintf(stderr, "Chyba pri realokacii pamate!\n");
                 error_exit(99); // pole sa uvolni v error_exit
             }
             tokens.arrayPtr = new_buffer;

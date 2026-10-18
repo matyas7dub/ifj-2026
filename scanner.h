@@ -29,6 +29,9 @@ typedef enum {
     TOKEN_INT, //int
     TOKEN_DOUBLE, //double
     TOKEN_STRING, //string
+    TOKEN_TRUE, //true
+    TOKEN_FALSE, //false
+    TOKEN_NULL, //null
     TOKEN_IDENTIFIER, //function name for example
 
     //SYMBOLS
@@ -37,6 +40,10 @@ typedef enum {
     SYMBOL_PLUS, //+
     SYMBOL_DIVIDE, // /
     SYMBOL_EQUALS, // =
+    SYMBOL_NOT_EQUALS, // !=
+    SYMBOL_NOT, // !
+    SYMBOL_AND, // &&
+    SYMBOL_OR, // ||
     SYMBOL_GREATER, // >
     SYMBOL_LESS, // <
     SYMBOL_GREATER_OR_EQUAL, // >=

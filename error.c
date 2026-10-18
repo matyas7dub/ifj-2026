@@ -22,7 +22,7 @@ static int cleanup_count = 0;
 
 void register_cleanup(CleanupFunc function, void *data) {
     if (cleanup_count >= MAX_CLEANUPS) {
-        printf("Chyba: pretecenie cleanup registra!\n");
+        fprintf(stderr, "Chyba: pretecenie cleanup registra!\n");
         exit(99);
     }
     cleanups[cleanup_count].function = function;
@@ -41,7 +41,7 @@ void unregister_cleanup(void *data) {
 }
 
 void error_exit(int exit_code) {
-    // Uvolnujeme od konca, ako keby sme vracali zasobnik
+    // Uvolnujeme od konca, aby sme zachovali poradie uvolnovania (napr. ak sa jedna o zasobnik)
     for (int i = cleanup_count - 1; i >= 0; i--) {
         cleanups[i].function(cleanups[i].data);
     }
