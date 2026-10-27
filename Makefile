@@ -4,19 +4,30 @@ CFLAGS = -Wall -Wextra -std=gnu11
 SOURCES = $(wildcard src/*.c)
 TARGET  = ifj-compiler
 
-.PHONY: debug format clean test
+BUILD_DIR   = test/build
+DRIVER_SRCS = $(wildcard test/drivers/*_driver.c)
+DRIVERS     = $(patsubst test/drivers/%.c,$(BUILD_DIR)/%,$(DRIVER_SRCS))
+
+.PHONY: debug format clean test drivers
 
 $(TARGET): main.c $(SOURCES)
 	$(CC) $(CFLAGS) main.c $(SOURCES) -o $(TARGET)
+	mkdir -p $(BUILD_DIR)
+	cp $(TARGET) $(BUILD_DIR)/$(TARGET)
+
+drivers: $(TARGET) $(DRIVERS)
+$(BUILD_DIR)/%: test/drivers/%.c $(SOURCES)
+	$(CC) $(CFLAGS) -I src $< $(SOURCES) -o $@
 
 debug: main.c $(SOURCES)
 	$(CC) $(CFLAGS) -g -D DEBUG main.c $(SOURCES) -o $(TARGET)
 
 format:
-	clang-format -i main.c $(SOURCES) $(wildcard src/*.h)
+	clang-format -i main.c $(SOURCES) $(wildcard src/*.h) $(DRIVER_SRCS)
 
 clean:
-	rm -rf $(TARGET) $(BUILD_DIR) .cache compile_commands.json
+	rm -rf $(TARGET) .cache compile_commands.json
+	$(MAKE) -C test clean
 
 test: drivers
 	$(MAKE) -C test
