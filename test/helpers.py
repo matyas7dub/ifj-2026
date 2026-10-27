@@ -1,0 +1,101 @@
+"""Shared utilities for the test suite.
+
+Case file convention (both for drivers and end-to-end tests):
+
+    <name>.ifj   -- input source, piped to the binary's stdin
+    <name>.out   -- expected stdout (optional, defaults to empty)
+    <name>.code  -- expected exit code (optional, defaults to 0)
+"""
+
+import difflib
+import subprocess
+from pathlib import Path
+
+import pytest
+
+TEST_DIR = Path(__file__).resolve().parent
+RUN_TIMEOUT = 15  # seconds
+
+
+def load_cases(relative_dir: str):
+    """Collect test cases from test/cases/<relative_dir>/ for use with parametrize."""
+    directory = TEST_DIR / "cases" / relative_dir
+    cases = []
+    for src in sorted(directory.glob("*.ifj")):
+        code_file = src.with_suffix(".code")
+        expected_code = int(code_file.read_text().strip()) if code_file.exists() else 0
+        cases.append(
+            pytest.param(src, src.with_suffix(".out"), expected_code, id=src.stem)
+        )
+    return cases
+
+
+def diff_out(expected: str, run: subprocess.CompletedProcess) -> None:
+    """Compare program stdout to the expected text; raise a compact diff.
+
+    Raises AssertionError directly (instead of `assert a == b, msg`) so
+    pytest doesn't append its own redundant inline comparison.
+    """
+    if expected == run.stdout:
+        return
+
+    if expected.rstrip("\n") == run.stdout.rstrip("\n"):
+        raise AssertionError("matches except for trailing newline(s)")
+
+    msg: str = "mismatched outputs\n"
+    if expected == "":
+        msg = "unexpected output\n"
+    elif run.stdout == "":
+        msg = "no output\n"
+
+    if run.returncode != 0:
+        msg += f"exit code: {run.returncode}\n"
+
+    if run.stderr:
+        msg += f"stderr:\n{run.stderr}\n"
+
+    lines = difflib.ndiff(expected.splitlines(), run.stdout.splitlines())
+    raise AssertionError(msg + "\n".join(["diff:", *lines]))
+
+
+def compare_outputs(
+    run: subprocess.CompletedProcess, out: Path, expected_code: int
+) -> None:
+    """Compare program outputs to the expected outputs; raise a compact diff."""
+    if expected_code == 0 and not out.exists():
+        pytest.xfail("No expected output and success error code")
+
+    if expected_code != 0:
+        if run.stdout == "":
+            assert run.returncode == expected_code, f"expected error {expected_code}"
+        else:
+            assert run.returncode == expected_code, (
+                f"expected error {expected_code}, got output:\n{run.stdout}"
+            )
+
+    expected = out.read_text() if out.exists() else ""
+    diff_out(expected, run)
+
+    assert run.returncode == expected_code, "wrong exit code after correct output"
+
+
+def run_program(
+    binary: Path, src: Path, args: tuple[str, ...] = ()
+) -> subprocess.CompletedProcess:
+    """Run a binary as a filter: case source on stdin, results on stdout/stderr.
+
+    Extra command-line arguments (e.g. driver flags for mocking
+    dependencies) are passed through to the binary.
+    """
+    result = subprocess.run(
+        [str(binary), *map(str, args)],
+        input=src.read_text(encoding="utf-8"),
+        capture_output=True,
+        text=True,
+        timeout=RUN_TIMEOUT,
+        check=False,
+    )
+    assert result.returncode == 0 or result.stdout == "", (
+        "Non-zero return codes mustn't write to stdout"
+    )
+    return result
