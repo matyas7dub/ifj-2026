@@ -1,9 +1,8 @@
 // Autor: xhankod00
 #include <stdio.h>
-#include <stdlib.h>
 
-#include "input.h"
-#include "scanner.h"
+#include "src/input.h"
+#include "src/scanner.h"
 
 int main() {
   int c = getc(stdin);
