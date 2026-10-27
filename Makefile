@@ -1,20 +1,22 @@
 CC     = gcc
 CFLAGS = -Wall -Wextra -std=gnu11
-FORMAT = clang-format
 
-SOURCES = main.c scanner.c scanner.h input.c input.h error.c error.h parser.c parser.h stack.c stack.h expression.c expression.h bvs.c bvs.h
+SOURCES = $(wildcard src/*.c)
 TARGET  = ifj-compiler
 
-.PHONY: format clean
+.PHONY: debug format clean test
 
-build: $(SOURCES)
-	$(CC) $(CFLAGS) $(SOURCES) -o $(TARGET)
+$(TARGET): main.c $(SOURCES)
+	$(CC) $(CFLAGS) main.c $(SOURCES) -o $(TARGET)
 
-debug: $(SOURCES)
-	$(CC) $(CFLAGS) -g -D DEBUG $(SOURCES) -o $(TARGET)
+debug: main.c $(SOURCES)
+	$(CC) $(CFLAGS) -g -D DEBUG main.c $(SOURCES) -o $(TARGET)
 
 format:
-	$(FORMAT) -i $(SOURCES)
+	clang-format -i main.c $(SOURCES) $(wildcard src/*.h)
 
 clean:
-	rm -f $(TARGET)
+	rm -rf $(TARGET) $(BUILD_DIR) .cache compile_commands.json
+
+test: drivers
+	$(MAKE) -C test
