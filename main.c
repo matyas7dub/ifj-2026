@@ -1,5 +1,8 @@
+
+
 #include <stdio.h>
-#include <scanner.h>
+#include "scanner.h"
+#include <stdlib.h>
 
 int main(int argc, char *argv[]) {
     FILE *file = stdin;
@@ -16,12 +19,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-
+    Tokens tokens = get_tokens(file);
 
     // Na konci nezabudneme zatvorit subor
     if (file != stdin) {
         fclose(file);
     }
+
+    // Bezpecne uvolnime vsetky tokeny aj ich atributy
+    free_tokens(&tokens);
 
     return 0;
 }
