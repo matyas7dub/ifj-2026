@@ -1,22 +1,18 @@
-
-
+// Autor: xhankod00
 #include <stdio.h>
 #include "scanner.h"
 #include <stdlib.h>
 
 int main(int argc, char *argv[]) {
-    FILE *file = stdin;
+    FILE *file = stdin; // abstrakcia pre funkcnost v pripade subora/konzoloveho vstupu
 
     // Skontrolujeme ci nam clovek zadal subor ako argument
     if (argc > 1) {
         file = fopen(argv[1], "r");
         if (file == NULL) {
-            printf("Chyba: Nepodarilo sa otvorit subor %s\n", argv[1]);
-            return 1;
+            fprintf(stderr, "Chyba: Nepodarilo sa otvorit subor %s\n", argv[1]);
+            return 99;
         }
-    } else {
-        printf("Pouzi to prosim takto: %s <nazov_suboru>\n", argv[0]);
-        return 1;
     }
 
     Tokens tokens = get_tokens(file);
