@@ -10,6 +10,9 @@ TARGET  = ifj-compiler
 build: $(SOURCES)
 	$(CC) $(CFLAGS) $(SOURCES) -o $(TARGET)
 
+debug: $(SOURCES)
+	$(CC) $(CFLAGS) -g -D DEBUG $(SOURCES) -o $(TARGET)
+
 format:
 	$(FORMAT) -i $(SOURCES)
 
