@@ -834,3 +834,127 @@ Tokens get_tokens(String *input_string) {
   }
   return tokens;
 }
+
+char *stringify_token(TokenType type) {
+  switch (type) {
+  case KEYWORD_DEF:
+    return "`def`";
+  case KEYWORD_DO:
+    return "`do`";
+  case KEYWORD_ELSE:
+    return "`else`";
+  case KEYWORD_IF:
+    return "`if`";
+  case KEYWORD_IMPORT:
+    return "`import`";
+  case KEYWORD_RETURN:
+    return "`return`";
+  case KEYWORD_THEN:
+    return "`then`";
+  case KEYWORD_UNIT:
+    return "`Unit`";
+  case KEYWORD_VAL:
+    return "`val`";
+  case KEYWORD_VAR:
+    return "`var`";
+  case KEYWORD_WHILE:
+    return "`while`";
+  case KEYWORD_BOOLEAN:
+    return "`Boolean`";
+  case KEYWORD_CASE:
+    return "`case`";
+  case KEYWORD_CLASS:
+    return "`class`";
+  case KEYWORD_EXTENSION:
+    return "`extension`";
+  case KEYWORD_FOR:
+    return "`for`";
+  case KEYWORD_LIST:
+    return "`List`";
+  case KEYWORD_MATCH:
+    return "`match`";
+  case KEYWORD_TYPE:
+    return "`type`";
+  case KEYWORD_INT:
+    return "`Int`";
+  case KEYWORD_DOUBLE:
+    return "`Double`";
+  case KEYWORD_STRING:
+    return "`String`";
+  case KEYWORD_TRUE:
+    return "`true`";
+  case KEYWORD_FALSE:
+    return "`false`";
+  case KEYWORD_NULL:
+    return "`null`";
+
+  case SYMBOL_MINUS:
+    return "`-`";
+  case SYMBOL_MULTIPLY:
+    return "`*`";
+  case SYMBOL_PLUS:
+    return "`+`";
+  case SYMBOL_DIVIDE:
+    return "`/`";
+  case SYMBOL_EQUALS:
+    return "`==`";
+  case SYMBOL_NOT_EQUALS:
+    return "`!=`";
+  case SYMBOL_NOT:
+    return "`!`";
+  case SYMBOL_AND:
+    return "`&&`";
+  case SYMBOL_OR:
+    return "`||`";
+  case SYMBOL_GREATER:
+    return "`>`";
+  case SYMBOL_LESS:
+    return "`<`";
+  case SYMBOL_GREATER_OR_EQUAL:
+    return "`>=`";
+  case SYMBOL_LESS_OR_EQUAL:
+    return "`<=`";
+  case SYMBOL_ASSIGN:
+    return "`=`";
+  case SYMBOL_OPENING_ROUND_BRACKET:
+    return "`(`";
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+    return "`)`";
+  case SYMBOL_OPENING_COMPLEX_BRACKET:
+    return "`{`";
+  case SYMBOL_CLOSING_COMPLEX_BRACKET:
+    return "`}`";
+  case SYMBOL_DOUBLE_DOTS:
+    return "`:`";
+  case SYMBOL_SEMICOLON:
+    return "`;`";
+  case SYMBOL_DOT:
+    return "`.`";
+  case SYMBOL_COMMA:
+    return "`,`";
+  case SYMBOL_IMPORT_IFJ26:
+    return "`import ifj26.*`";
+
+  case LITERAL_STRING:
+    return "string";
+  case LITERAL_INT:
+    return "int";
+  case LITERAL_BOOLEAN:
+    return "boolean";
+  case LITERAL_DOUBLE:
+    return "double";
+
+  case TOKEN_IDENTIFIER:
+    return "identifier";
+  case TOKEN_MAIN:
+    return "`@main`";
+  case TOKEN_EOF:
+    return "EOF";
+  case INDENT:
+    return "indent";
+  case DEDENT:
+    return "dedent";
+  }
+
+  return "unknown";
+}
