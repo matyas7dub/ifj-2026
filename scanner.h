@@ -91,4 +91,6 @@ Tokens get_tokens(String *input_string);
 // Bezpecne uvolni cele pole tokenov vratane ich atributov
 void free_tokens(Tokens *tokens);
 
+char *stringify_token(TokenType type);
+
 #endif // IFJ_2026_SCANNER_H
