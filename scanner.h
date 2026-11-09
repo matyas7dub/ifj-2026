@@ -7,37 +7,36 @@
 
 typedef enum {
   // KEYWORDS
-  TOKEN_DEF,        // def
-  TOKEN_DO,         // do
-  TOKEN_ELSE,       // else
-  TOKEN_IF,         // if
-  TOKEN_IMPORT,     // import
-  TOKEN_RETURN,     // return
-  TOKEN_THEN,       // then
-  TOKEN_UNIT,       // unit
-  TOKEN_VAL,        // val
-  TOKEN_VAR,        // var
-  TOKEN_WHILE,      // while
-  TOKEN_BOOLEAN,    // boolean
-  TOKEN_CASE,       // case
-  TOKEN_CLASS,      // class
-  TOKEN_EXTENSION,  // extension
-  TOKEN_FOR,        // for
-  TOKEN_LIST,       // list
-  TOKEN_MATCH,      // match
-  TOKEN_TYPE,       // type
-  TOKEN_INT,        // int
-  TOKEN_DOUBLE,     // double
-  TOKEN_STRING,     // string
-  TOKEN_TRUE,       // true
-  TOKEN_FALSE,      // false
-  TOKEN_NULL,       // null
-  TOKEN_IDENTIFIER, // function name for example
+  KEYWORD_DEF,       // def
+  KEYWORD_DO,        // do
+  KEYWORD_ELSE,      // else
+  KEYWORD_IF,        // if
+  KEYWORD_IMPORT,    // import
+  KEYWORD_RETURN,    // return
+  KEYWORD_THEN,      // then
+  KEYWORD_UNIT,      // Unit
+  KEYWORD_VAL,       // val
+  KEYWORD_VAR,       // var
+  KEYWORD_WHILE,     // while
+  KEYWORD_BOOLEAN,   // Boolean
+  KEYWORD_CASE,      // case
+  KEYWORD_CLASS,     // class
+  KEYWORD_EXTENSION, // extension
+  KEYWORD_FOR,       // for
+  KEYWORD_LIST,      // List
+  KEYWORD_MATCH,     // match
+  KEYWORD_TYPE,      // type
+  KEYWORD_INT,       // Int
+  KEYWORD_DOUBLE,    // Double
+  KEYWORD_STRING,    // String
+  KEYWORD_TRUE,      // true
+  KEYWORD_FALSE,     // false
+  KEYWORD_NULL,      // null
 
   // SYMBOLS
-  SYMBOL_MINUS,                   //-
-  SYMBOL_MULTIPLY,                //*
-  SYMBOL_PLUS,                    //+
+  SYMBOL_MINUS,                   // -
+  SYMBOL_MULTIPLY,                // *
+  SYMBOL_PLUS,                    // +
   SYMBOL_DIVIDE,                  // /
   SYMBOL_EQUALS,                  // ==
   SYMBOL_NOT_EQUALS,              // !=
@@ -55,19 +54,19 @@ typedef enum {
   SYMBOL_CLOSING_COMPLEX_BRACKET, // }
   SYMBOL_DOUBLE_DOTS,             // :
   SYMBOL_SEMICOLON,               // ;
-  SYMBOL_MAIN,                    // @main
   SYMBOL_DOT,                     // .
+  SYMBOL_IMPORT_IFJ26,            // import ifj26.*
 
-  // DATA TYPES
-  TYPE_STRING,  // "string"
-  TYPE_INT,     // int
-  TYPE_BOOLEAN, // boolean
-  TYPE_DOUBLE,  // float
+  // LITERALS
+  LITERAL_STRING,  // "string"
+  LITERAL_INT,     // 123
+  LITERAL_BOOLEAN, // true, false
+  LITERAL_DOUBLE,  // 123.0
 
-  // EOF
-  SYMBOL_EOF, // EOF
-
-  // INDENTS
+  // OTHER TOKENS
+  TOKEN_IDENTIFIER, // function name for example
+  TOKEN_MAIN,       // @main
+  TOKEN_EOF,        // EOF
   INDENT,
   DEDENT
 } TokenType;

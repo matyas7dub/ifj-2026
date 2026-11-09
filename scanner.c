@@ -20,31 +20,31 @@ typedef struct {
 } KeywordMap;
 
 // Tieto keywords musime kontrolovat ci to nie je len obycajny identifikator
-static const KeywordMap keywords[] = {{"def", TOKEN_DEF},
-                                      {"do", TOKEN_DO},
-                                      {"else", TOKEN_ELSE},
-                                      {"if", TOKEN_IF},
-                                      {"import", TOKEN_IMPORT},
-                                      {"return", TOKEN_RETURN},
-                                      {"then", TOKEN_THEN},
-                                      {"Unit", TOKEN_UNIT},
-                                      {"val", TOKEN_VAL},
-                                      {"var", TOKEN_VAR},
-                                      {"while", TOKEN_WHILE},
-                                      {"boolean", TOKEN_BOOLEAN},
-                                      {"case", TOKEN_CASE},
-                                      {"class", TOKEN_CLASS},
-                                      {"extension", TOKEN_EXTENSION},
-                                      {"for", TOKEN_FOR},
-                                      {"list", TOKEN_LIST},
-                                      {"match", TOKEN_MATCH},
-                                      {"type", TOKEN_TYPE},
-                                      {"int", TOKEN_INT},
-                                      {"double", TOKEN_DOUBLE},
-                                      {"string", TOKEN_STRING},
-                                      {"true", TOKEN_TRUE},
-                                      {"false", TOKEN_FALSE},
-                                      {"null", TOKEN_NULL},
+static const KeywordMap keywords[] = {{"def", KEYWORD_DEF},
+                                      {"do", KEYWORD_DO},
+                                      {"else", KEYWORD_ELSE},
+                                      {"if", KEYWORD_IF},
+                                      {"import", KEYWORD_IMPORT},
+                                      {"return", KEYWORD_RETURN},
+                                      {"then", KEYWORD_THEN},
+                                      {"Unit", KEYWORD_UNIT},
+                                      {"val", KEYWORD_VAL},
+                                      {"var", KEYWORD_VAR},
+                                      {"while", KEYWORD_WHILE},
+                                      {"Boolean", KEYWORD_BOOLEAN},
+                                      {"case", KEYWORD_CASE},
+                                      {"class", KEYWORD_CLASS},
+                                      {"extension", KEYWORD_EXTENSION},
+                                      {"for", KEYWORD_FOR},
+                                      {"List", KEYWORD_LIST},
+                                      {"match", KEYWORD_MATCH},
+                                      {"type", KEYWORD_TYPE},
+                                      {"Int", KEYWORD_INT},
+                                      {"Double", KEYWORD_DOUBLE},
+                                      {"String", KEYWORD_STRING},
+                                      {"true", KEYWORD_TRUE},
+                                      {"false", KEYWORD_FALSE},
+                                      {"null", KEYWORD_NULL},
                                       {NULL, 0}};
 
 #define MAX_INDENT_LEVEL 255
@@ -431,7 +431,7 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
         (*current_column)--;
         lexeme = read_string(current_line, current_column, buffer_stream);
       }
-      token->type = TYPE_STRING;
+      token->type = LITERAL_STRING;
       token->line = token_line;
       token->column = token_indent;
       token->attribute = lexeme;
@@ -510,6 +510,33 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
       return 1;
     }
 
+    if (c == 'i') {
+      static const char import_suffix[] = "mport ifj26.*";
+      size_t start_index = buffer_stream->index;
+      int start_column = *current_column;
+      size_t i = 0;
+
+      while (import_suffix[i] != '\0') {
+        int next = lexer_getc(buffer_stream);
+        (*current_column)++;
+        if (next != import_suffix[i]) {
+          break;
+        }
+        i++;
+      }
+
+      if (import_suffix[i] == '\0') {
+        token->type = SYMBOL_IMPORT_IFJ26;
+        token->attribute = NULL;
+        token->line = token_line;
+        token->column = token_indent;
+        return 1;
+      }
+
+      buffer_stream->index = start_index;
+      *current_column = start_column;
+    }
+
     if (isalpha(c) || c == '_') {
       char *lexeme = read_identifier(c, current_column, buffer_stream);
       token->type = resolve_keyword(lexeme);
@@ -530,7 +557,7 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
       bool isDouble = strchr(lexeme, '.') != NULL ||
                       strchr(lexeme, 'e') != NULL ||
                       strchr(lexeme, 'E') != NULL;
-      token->type = isDouble ? TYPE_DOUBLE : TYPE_INT;
+      token->type = isDouble ? LITERAL_DOUBLE : LITERAL_INT;
       token->line = token_line;
       token->column = token_indent;
       token->attribute = lexeme;
@@ -670,7 +697,7 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
           exit(1);
         }
       }
-      token->type = SYMBOL_MAIN;
+      token->type = TOKEN_MAIN;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
@@ -735,7 +762,7 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
     return 1;
   }
 
-  token->type = SYMBOL_EOF;
+  token->type = TOKEN_EOF;
   token->attribute = NULL;
   token->line = *current_line;
   token->column = *current_column;
@@ -785,7 +812,7 @@ Tokens get_tokens(struct String *input_string) {
       tokens.arrayPtr = new_buffer;
     }
 
-    if (t.type == SYMBOL_EOF) {
+    if (t.type == TOKEN_EOF) {
       break;
     }
   }

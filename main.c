@@ -4,6 +4,8 @@
 
 #include "scanner.h"
 
+#define STRING_DEFAULT_MALLOC 1024
+
 struct String string_malloc(void);
 void string_realloc(struct String *str);
 int string_input(struct String *str);
@@ -28,7 +30,7 @@ int main() {
 }
 
 struct String string_malloc(void) {
-  size_t size = 1024;
+  size_t size = STRING_DEFAULT_MALLOC;
   char *str = malloc(sizeof(char) * size);
   if (str == NULL) {
     fprintf(stderr, "Chyba pri alokacii stringu.\n");
