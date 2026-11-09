@@ -2,8 +2,8 @@
 
 #ifndef IFJ_2026_SCANNER_H
 #define IFJ_2026_SCANNER_H
+#include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 
 typedef enum {
   // KEYWORDS
@@ -85,7 +85,13 @@ typedef struct {
   Token *arrayPtr;
 } Tokens;
 
-Tokens get_tokens(void);
+struct String {
+  char *data;
+  size_t length;
+  size_t capacity;
+};
+
+Tokens get_tokens(struct String *input_string);
 
 // Bezpecne uvolni cele pole tokenov vratane ich atributov
 void free_tokens(Tokens *tokens);
