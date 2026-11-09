@@ -87,7 +87,7 @@ int indent_current_level(Indents *indents) {
   return indents->levels[indents->top];
 }
 
-// Globalny zasobnik indentov pre prave skenovany subor
+// Globalny zasobnik indentov pre prave skenovany vstup
 static Indents g_indents;
 static bool g_indents_initialized = false;
 // Pocet DEDENT tokenov, ktore este treba vratit (pri znizeni o viac levelov
@@ -95,7 +95,7 @@ static bool g_indents_initialized = false;
 static int g_pending_dedents = 0;
 // Stav zaciatku riadku - musi prezivat medzi volaniami get_token (riadok = vela
 // tokenov)
-static bool g_foundIndent = true; // na zaciatku suboru sme na zaciatku riadku
+static bool g_foundIndent = true; // na zaciatku vstupu sme na zaciatku riadku
 static int g_spaceCount = 0;
 
 // Pozrieme sa, ci prectene slovo nie je nahodou klucove slovo
@@ -112,8 +112,8 @@ TokenType resolve_keyword(const char *lexeme) {
   return TOKEN_IDENTIFIER;
 }
 
-// Funkcia na precitanie celeho slova/identifikatora zo suboru
-char *read_identifier(FILE *file, int first_char, int *current_column) {
+// Funkcia na precitanie celeho slova/identifikatora zo vstupu
+char *read_identifier(int first_char, int *current_column) {
   int capacity = 16;
   int length = 0;
 
@@ -127,7 +127,7 @@ char *read_identifier(FILE *file, int first_char, int *current_column) {
   buffer[length++] = (char)first_char;
   bool isNumber = (first_char >= '0' && first_char <= '9');
   int c;
-  while ((c = getc(file)) != EOF) {
+  while ((c = getc(stdin)) != EOF) {
     (*current_column)++;
 
     // Znamienko exponentu patri len hned za 'e'/'E' v cisle (napr. 1.5e-2)
@@ -137,7 +137,7 @@ char *read_identifier(FILE *file, int first_char, int *current_column) {
     // Ak to uz nie je pismeno, cislo, podtrznik, bodka v cisle alebo znamienko
     // exponentu, koncime slovo (bodka patri len cislam, inak napr. obj.method)
     if (!(isalnum(c) || c == '_' || (isNumber && c == '.') || isExpSign)) {
-      ungetc(c, file); // vratime ten znak spat do suboru
+      ungetc(c, stdin); // vratime ten znak spat do vstupu
       (*current_column)--;
       break;
     }
@@ -176,7 +176,7 @@ static int hex_value(int c) {
 }
 
 // Funkcia na citanie textoveho retazca v úvodzovkách
-char *read_string(FILE *file, int *current_line, int *current_column) {
+char *read_string(int *current_line, int *current_column) {
   int capacity = 32;
   int length = 0;
   bool foundEnd = false;
@@ -188,7 +188,7 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
   }
 
   int c;
-  while ((c = getc(file)) != EOF) {
+  while ((c = getc(stdin)) != EOF) {
     (*current_column)++;
 
     // Ked narazime na novy riadok, musim si to tiez posunut
@@ -204,7 +204,7 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
 
     // Zatykac na escape sekvencie
     if (c == '\\') {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       switch (next) {
       case 'n':
@@ -224,9 +224,9 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
         break;
       case 'x': {
         // Hexadecimalna escape sekvencia \xNN
-        int h1 = getc(file);
+        int h1 = getc(stdin);
         (*current_column)++;
-        int h2 = getc(file);
+        int h2 = getc(stdin);
         (*current_column)++;
         int v1 = hex_value(h1);
         int v2 = hex_value(h2);
@@ -265,7 +265,7 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
 
 // Funkcia na citanie viacriadkoveho textoveho retazca """  """ (bez escape
 // sekvencii)
-char *read_multiline_string(FILE *file, int *current_line,
+char *read_multiline_string(int *current_line,
                             int *current_column) {
   int capacity = 32;
   int length = 0;
@@ -278,7 +278,7 @@ char *read_multiline_string(FILE *file, int *current_line,
   }
 
   int c;
-  while ((c = getc(file)) != EOF) {
+  while ((c = getc(stdin)) != EOF) {
     (*current_column)++;
 
     // Ked narazime na novy riadok, musime si to posunut (multiline string moze
@@ -333,7 +333,7 @@ char *read_multiline_string(FILE *file, int *current_line,
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
-int get_token(Token *token, FILE *file, int *current_line,
+int get_token(Token *token, int *current_line,
               int *current_column) {
   int c;
 
@@ -354,7 +354,7 @@ int get_token(Token *token, FILE *file, int *current_line,
     return 1;
   }
 
-  while ((c = getc(file)) != EOF) {
+  while ((c = getc(stdin)) != EOF) {
     (*current_column)++;
 
     // Osetrenie noveho riadku
@@ -379,7 +379,7 @@ int get_token(Token *token, FILE *file, int *current_line,
     // Prvy normalny znak na riadku - porovname indent so zasobnikom
     if (g_foundIndent) {
       g_foundIndent = false;
-      ungetc(c, file);
+      ungetc(c, stdin); // vratime ten znak spat do vstupu
       (*current_column)--;
 
       int current_level = indent_current_level(&g_indents);
@@ -416,7 +416,7 @@ int get_token(Token *token, FILE *file, int *current_line,
         token->column = g_spaceCount;
         return 1;
       }
-      // rovnaky indent -> pokracujeme normalne (znak je vrateny v subore)
+      // rovnaky indent -> pokracujeme normalne (znak je vrateny vo vstupe)
       continue;
     }
 
@@ -432,26 +432,26 @@ int get_token(Token *token, FILE *file, int *current_line,
     // Ked zacina uvodzovka, je to string (klasicky "" alebo viacriadkovy """")
     if (c == '"') {
       bool multiline = false;
-      int next1 = getc(file);
+      int next1 = getc(stdin);
       (*current_column)++;
       if (next1 == '"') {
-        int next2 = getc(file);
+        int next2 = getc(stdin);
         (*current_column)++;
         if (next2 == '"') {
           multiline = true;
         } else {
-          ungetc(next2, file); // platilo: "" a nasleduje dalsi znak
+          ungetc(next2, stdin); // platilo: "" a nasleduje dalsi znak
           (*current_column)--;
         }
       }
 
       char *lexeme;
       if (multiline) {
-        lexeme = read_multiline_string(file, current_line, current_column);
+        lexeme = read_multiline_string(current_line, current_column);
       } else {
-        ungetc(next1, file); // vratime prvy znak obsahu, precita ho read_string
+        ungetc(next1, stdin); // vratime prvy znak obsahu, precita ho read_string
         (*current_column)--;
-        lexeme = read_string(file, current_line, current_column);
+        lexeme = read_string(current_line, current_column);
       }
       token->type = TYPE_STRING;
       token->line = token_line;
@@ -462,14 +462,14 @@ int get_token(Token *token, FILE *file, int *current_line,
 
     // Kontrola komentarov a delenia (zacina s /)
     if (c == '/') {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
 
       // Riadkovy komentar //
       if (next == '/') {
         int comment_c;
-        // Citame az kym nepride novy riadok alebo koniec suboru
-        while ((comment_c = getc(file)) != '\n' && comment_c != EOF) {
+        // Citame az kym nepride novy riadok alebo koniec vstupu
+        while ((comment_c = getc(stdin)) != '\n' && comment_c != EOF) {
           (*current_column)++;
         }
         if (comment_c == '\n') {
@@ -488,7 +488,7 @@ int get_token(Token *token, FILE *file, int *current_line,
         bool hasNewline = false;
         int prev = 0;
         int cc;
-        while (depth > 0 && (cc = getc(file)) != EOF) {
+        while (depth > 0 && (cc = getc(stdin)) != EOF) {
           (*current_column)++;
           if (cc == '\n') {
             hasNewline = true;
@@ -513,7 +513,7 @@ int get_token(Token *token, FILE *file, int *current_line,
           // Komentar s novym riadkom sa chova ako koniec riadku -
           // za nim mozu byt do konca riadku len biele miesta
           int rest;
-          while ((rest = getc(file)) != '\n' && rest != EOF) {
+          while ((rest = getc(stdin)) != '\n' && rest != EOF) {
             (*current_column)++;
             if (rest == '\t') {
               fprintf(stderr, "Chyba: tabulator na riadku %d!\n",
@@ -541,7 +541,7 @@ int get_token(Token *token, FILE *file, int *current_line,
       }
 
       // Inak je to delenie /
-      ungetc(next, file);
+      ungetc(next, stdin);
       (*current_column)--;
       token->type = SYMBOL_DIVIDE;
       token->attribute = NULL;
@@ -553,7 +553,7 @@ int get_token(Token *token, FILE *file, int *current_line,
     // Ak to zacina pismenom alebo podtrzikom, je to bud klucove slovo alebo
     // identifikator
     if (isalpha(c) || c == '_') {
-      char *lexeme = read_identifier(file, c, current_column);
+      char *lexeme = read_identifier(c, current_column);
       token->type = resolve_keyword(lexeme);
       token->line = token_line;
       token->column = token_indent;
@@ -569,7 +569,7 @@ int get_token(Token *token, FILE *file, int *current_line,
 
     // Ak to zacina cislom, je to INT alebo DOUBLE (bodka/exponent)
     if (c >= '0' && c <= '9') {
-      char *lexeme = read_identifier(file, c, current_column);
+      char *lexeme = read_identifier(c, current_column);
       bool isDouble = strchr(lexeme, '.') != NULL ||
                       strchr(lexeme, 'e') != NULL ||
                       strchr(lexeme, 'E') != NULL;
@@ -608,12 +608,12 @@ int get_token(Token *token, FILE *file, int *current_line,
     // Tu riesime vsetky ostatne symboly cez switch
     switch (c) {
     case '>': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next == '=') {
         token->type = SYMBOL_GREATER_OR_EQUAL;
       } else {
-        ungetc(next, file);
+        ungetc(next, stdin);
         (*current_column)--;
         token->type = SYMBOL_GREATER;
       }
@@ -623,12 +623,12 @@ int get_token(Token *token, FILE *file, int *current_line,
       return 1;
     }
     case '<': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next == '=') {
         token->type = SYMBOL_LESS_OR_EQUAL;
       } else {
-        ungetc(next, file);
+        ungetc(next, stdin);
         (*current_column)--;
         token->type = SYMBOL_LESS;
       }
@@ -638,12 +638,12 @@ int get_token(Token *token, FILE *file, int *current_line,
       return 1;
     }
     case '=': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next == '=') {
         token->type = SYMBOL_EQUALS;
       } else {
-        ungetc(next, file);
+        ungetc(next, stdin);
         (*current_column)--;
         token->type = SYMBOL_ASSIGN;
       }
@@ -716,7 +716,7 @@ int get_token(Token *token, FILE *file, int *current_line,
       // Ocakavame presne @main, inak lexikalna chyba
       const char *word = "main";
       for (int w = 0; word[w] != '\0'; w++) {
-        int ch = getc(file);
+        int ch = getc(stdin);
         (*current_column)++;
         if (ch != word[w]) {
           fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n", token_line);
@@ -730,12 +730,12 @@ int get_token(Token *token, FILE *file, int *current_line,
       return 1;
     }
     case '!': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next == '=') {
         token->type = SYMBOL_NOT_EQUALS;
       } else {
-        ungetc(next, file);
+        ungetc(next, stdin);
         (*current_column)--;
         token->type = SYMBOL_NOT;
       }
@@ -745,7 +745,7 @@ int get_token(Token *token, FILE *file, int *current_line,
       return 1;
     }
     case '&': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next != '&') {
         fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n", token_line);
@@ -758,7 +758,7 @@ int get_token(Token *token, FILE *file, int *current_line,
       return 1;
     }
     case '|': {
-      int next = getc(file);
+      int next = getc(stdin);
       (*current_column)++;
       if (next != '|') {
         fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n", token_line);
@@ -775,7 +775,7 @@ int get_token(Token *token, FILE *file, int *current_line,
     }
   }
 
-  // Na konci suboru najprv zavrieme vsetky otvorene indenty
+  // Na konci vstupu najprv zavrieme vsetky otvorene indenty
   if (g_indents.top > 0 || g_pending_dedents > 0) {
     if (g_pending_dedents > 0) {
       g_pending_dedents--; // level uz bol znizeny pri detekcii dedentu
@@ -811,7 +811,7 @@ static void free_tokens_internal(void *data) {
 void free_tokens(Tokens *tokens) { free_tokens_internal(tokens); }
 
 // Main funkcia odkial sa to cele spusta
-Tokens get_tokens(FILE *file) {
+Tokens get_tokens(void) {
   int current_line = 1;
   int current_column = 1;
   Token t;
@@ -825,7 +825,7 @@ Tokens get_tokens(FILE *file) {
     exit(99);
   }
 
-  while (get_token(&t, file, &current_line, &current_column)) {
+  while (get_token(&t, &current_line, &current_column)) {
     tokens.arrayPtr[tokens.length] = t;
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {

@@ -4,25 +4,16 @@
 
 #include "scanner.h"
 
-int main(int argc, char *argv[]) {
-  // abstrakcia pre funkcnost v pripade subora/konzoloveho vstupu
-  FILE *file = stdin;
+int main() {
 
-  // Skontrolujeme ci nam clovek zadal subor ako argument
-  if (argc > 1) {
-    file = fopen(argv[1], "r");
-    if (file == NULL) {
-      fprintf(stderr, "Chyba: Nepodarilo sa otvorit subor %s\n", argv[1]);
-      return 99;
-    }
+  int c = getc(stdin);
+  if (c == EOF) {
+    fprintf(stderr, "Nebol dany program na analyzu.\n");
+    return 1; // nie som si isty aka chyba to je, ale nakolko entry point je scanner, tak for now je to jeho vec
   }
+  ungetc(c, stdin);
 
-  Tokens tokens = get_tokens(file);
-
-  // Na konci nezabudneme zatvorit subor
-  if (file != stdin) {
-    fclose(file);
-  }
+  Tokens tokens = get_tokens();
 
   // Bezpecne uvolnime vsetky tokeny aj ich atributy
   free_tokens(&tokens);

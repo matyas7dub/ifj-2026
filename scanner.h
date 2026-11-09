@@ -85,7 +85,7 @@ typedef struct {
   Token *arrayPtr;
 } Tokens;
 
-Tokens get_tokens(FILE *file);
+Tokens get_tokens(void);
 
 // Bezpecne uvolni cele pole tokenov vratane ich atributov
 void free_tokens(Tokens *tokens);
