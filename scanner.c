@@ -55,8 +55,8 @@ typedef struct {
   size_t index;
 } Buffer;
 
-// funkcia na inicializaciu bufferu zo struct String
-Buffer init_lexer_buffer(struct String *str) {
+// funkcia na inicializaciu bufferu zo String
+Buffer init_lexer_buffer(String *str) {
   Buffer buffer;
   buffer.data = str->data;
   buffer.lenght = str->length;
@@ -782,7 +782,7 @@ static void free_tokens_internal(void *data) {
 void free_tokens(Tokens *tokens) { free_tokens_internal(tokens); }
 
 // Funkcia get_tokens teraz prijima napr. nacitany buffer/string
-Tokens get_tokens(struct String *input_string) {
+Tokens get_tokens(String *input_string) {
   int current_line = 1;
   int current_column = 1;
   Token t;
