@@ -121,7 +121,8 @@
 */
 
 // Vstupy/Symboly:
-//                +    -    *    /    <   <=    >   >=   ==   !=    (    )    i    $
+//                +    -    *    /    <   <=    >   >=   ==   !=    (    )    i
+//                $
 
 // Dopředná deklarace struktury Expression, aby ji StackItem mohl použít
 typedef struct SExpression Expression;
@@ -138,43 +139,43 @@ typedef enum EExpressionType {
 } ExpressionType;
 
 typedef enum EExpressionKind {
-    // --- Listy (Termy: literály a identifikátory) ---
-    IntegerLiteral,
-    DoubleLiteral,
-    StringLiteral,
-    BoolLiteral,
-    UnitLiteral,
-    IdentifierExpression, // Identifikátor proměnné (např. 'a')
+  // --- Listy (Termy: literály a identifikátory) ---
+  IntegerLiteral,
+  DoubleLiteral,
+  StringLiteral,
+  BoolLiteral,
+  UnitLiteral,
+  IdentifierExpression, // Identifikátor proměnné (např. 'a')
 
-    // --- Unární operátory (priorita 1) ---
-    UnaryPos, // unární +
-    UnaryNeg, // unární -
+  // --- Unární operátory (priorita 1) ---
+  UnaryPos, // unární +
+  UnaryNeg, // unární -
 
-    // --- Binární operátory (priorita 2 až 5) ---
-    BinaryMul,     // * (priorita 2, levá)
-    BinaryDiv,     // / (priorita 2, levá)
-    BinaryAdd,     // + (priorita 3, levá - pro čísla i řetězce/konkatenaci)
-    BinarySub,     // - (priorita 3, levá)
-    
-    // --- Relační operátory (priorita 4 a 5) ---
-    OpLt,          // <  (priorita 4, bez asociativity)
-    OpLte,         // <= (priorita 4, bez asociativity)
-    OpGt,          // >  (priorita 4, bez asociativity)
-    OpGte,         // >= (priorita 4, bez asociativity)
-    OpEq,          // == (priorita 5, bez asociativity)
-    OpNeq          // != (priorita 5, bez asociativity)
+  // --- Binární operátory (priorita 2 až 5) ---
+  BinaryMul, // * (priorita 2, levá)
+  BinaryDiv, // / (priorita 2, levá)
+  BinaryAdd, // + (priorita 3, levá - pro čísla i řetězce/konkatenaci)
+  BinarySub, // - (priorita 3, levá)
+
+  // --- Relační operátory (priorita 4 a 5) ---
+  OpLt,  // <  (priorita 4, bez asociativity)
+  OpLte, // <= (priorita 4, bez asociativity)
+  OpGt,  // >  (priorita 4, bez asociativity)
+  OpGte, // >= (priorita 4, bez asociativity)
+  OpEq,  // == (priorita 5, bez asociativity)
+  OpNeq  // != (priorita 5, bez asociativity)
 } ExpressionKind;
 
 const char *expression_kind_to_string(ExpressionKind kind);
 int map_token_to_index(TokenType type);
 
 typedef struct SUnaryExpression {
-    Expression *operand;
+  Expression *operand;
 } UnaryExpression;
 
 typedef struct SBinaryExpression {
-    Expression *a;
-    Expression *b;
+  Expression *a;
+  Expression *b;
 } BinaryExpression;
 
 typedef struct SFnCall {
@@ -185,12 +186,11 @@ typedef struct SFnCall {
 } FnCall;
 
 typedef union UExpressionValue {
-    UnaryExpression *unary;
-    BinaryExpression *binary;
-    FnCall *call;
-    char *text;
+  UnaryExpression *unary;
+  BinaryExpression *binary;
+  FnCall *call;
+  char *text;
 } ExpressionValue;
-
 
 typedef struct SExpression {
   ExpressionKind kind;

@@ -2,30 +2,26 @@
 #ifndef STACK_H
 #define STACK_H
 
-#include <stdbool.h>
 #include "scanner.h"
+#include <stdbool.h>
 
 struct SExpression;
 typedef struct SExpression Expression;
 
-typedef enum {
-    STACK_TERMINAL,
-    STACK_NONTERMINAL,
-    STACK_STOP
-} StackItemType;
+typedef enum { STACK_TERMINAL, STACK_NONTERMINAL, STACK_STOP } StackItemType;
 
 typedef struct SStackItem {
-    StackItemType type;
-    TokenType token_type;
-    Expression *ast_node;
-    char *attribute;
-    bool is_unary;
+  StackItemType type;
+  TokenType token_type;
+  Expression *ast_node;
+  char *attribute;
+  bool is_unary;
 } StackItem;
 
 typedef struct {
-    StackItem *items;
-    int top;
-    int capacity;
+  StackItem *items;
+  int top;
+  int capacity;
 } Stack;
 
 Stack *stack_init(int capacity);
