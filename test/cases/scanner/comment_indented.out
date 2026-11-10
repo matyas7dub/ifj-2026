@@ -1,0 +1,5 @@
+`val`
+identifier x
+`=`
+int 1
+EOF

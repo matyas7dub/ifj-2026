@@ -1,0 +1,49 @@
+`@main`
+identifier foo
+`(`
+`)`
+`=`
+indent
+`val`
+identifier name
+`=`
+string world
+`var`
+identifier i
+`=`
+int 0
+`while`
+identifier i
+`<`
+int 10
+`do`
+indent
+identifier i
+`=`
+identifier i
+`+`
+int 1
+dedent
+`if`
+identifier i
+`==`
+int 10
+`&&`
+identifier name
+`!=`
+string 
+`then`
+indent
+identifier print
+`(`
+string hi 
+`,`
+identifier i
+`,`
+string 
+
+`)`
+dedent
+`return`
+dedent
+EOF

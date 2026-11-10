@@ -1,0 +1,9 @@
+@main
+foo() =
+  val name = "world"
+  var i = 0
+  while i < 10 do
+    i = i + 1
+  if i == 10 && name != "" then
+    print("hi ", i, "\n")
+  return

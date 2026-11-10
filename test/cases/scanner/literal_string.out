@@ -1,0 +1,18 @@
+`val`
+identifier a
+`=`
+string 
+`val`
+identifier b
+`=`
+string hello world
+`val`
+identifier c
+`=`
+string tab:	 nl:
+ quote:" back:\ hex:A+~
+`val`
+identifier d
+`=`
+string weird !@#$%^&* chars
+EOF

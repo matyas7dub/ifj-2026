@@ -1,0 +1,15 @@
+`val`
+identifier empty
+`=`
+string 
+`val`
+identifier doc
+`=`
+string 
+tiny "" doc
+
+`val`
+identifier x
+`=`
+int 1
+EOF

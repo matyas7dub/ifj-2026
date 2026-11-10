@@ -1,0 +1,17 @@
+`val`
+identifier x
+`=`
+int 1
+`val`
+identifier y
+`=`
+int 2
+`if`
+identifier x
+`then`
+indent
+identifier z
+`=`
+int 3
+dedent
+EOF
