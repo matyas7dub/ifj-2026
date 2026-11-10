@@ -95,6 +95,39 @@
 
 */
 
+/*
+  Precedencni tabulka pro IFJ26
+  Sloupce a radky v pořadí:
+  0: TOKEN_PLUS (+)
+  1: TOKEN_MINUS (-)
+  2: TOKEN_MUL (*)
+  3: TOKEN_DIV (/)
+  4: TOKEN_LESS (<)
+  5: TOKEN_LESS_EQ (<=)
+  6: TOKEN_GREATER (>)
+  7: TOKEN_GREATER_EQ (>=)
+  8: TOKEN_EQ (==)
+  9: TOKEN_NOT_EQ (!=)
+  10: SYMBOL_OPENING_ROUND_BRACKET (()
+  11: SYMBOL_CLOSING_ROUND_BRACKET ())
+  12: TOKEN_IDENTIFIER / LITERAL (i)
+  13: SYMBOL_EOF / END ($)
+
+  Legenda relací:
+  '<' (0 / SHIFT)
+  '>' (1 / REDUCE)
+  '=' (2 / EQUAL)
+  'E' (3 / ERROR)
+*/
+
+// Vstupy/Symboly:
+//                +    -    *    /    <   <=    >   >=   ==   !=    (    )    i    $
+
+// Dopředná deklarace struktury Expression, aby ji StackItem mohl použít
+typedef struct SExpression Expression;
+
+extern char prec_table[16][16];
+
 typedef enum EExpressionType {
   IntExpr,
   DoubleExpr,
@@ -105,61 +138,43 @@ typedef enum EExpressionType {
 } ExpressionType;
 
 typedef enum EExpressionKind {
-  IntegerLiteral,
-  IntegerPos, // unary +
-  IntegerNeg, // unary -
-  IntegerMul,
-  IntegerDiv,
-  IntegerAdd, // binary +
-  IntegerSub, // binary -
-  IntegerLt,
-  IntegerLte,
-  IntegerGt,
-  IntegerGte,
-  IntegerEq,
-  IntegerNeq,
+    // --- Listy (Termy: literály a identifikátory) ---
+    IntegerLiteral,
+    DoubleLiteral,
+    StringLiteral,
+    BoolLiteral,
+    UnitLiteral,
+    IdentifierExpression, // Identifikátor proměnné (např. 'a')
 
-  DoubleLiteral,
-  DoublePos,
-  DoubleNeg,
-  DoubleMul,
-  DoubleDiv,
-  DoubleAdd,
-  DoubleSub,
-  DoubleLt,
-  DoubleLte,
-  DoubleGt,
-  DoubleGte,
-  DoubleEq,
-  DoubleNeq,
+    // --- Unární operátory (priorita 1) ---
+    UnaryPos, // unární +
+    UnaryNeg, // unární -
 
-  StringLiteral,
-  StringConcat,
-  // lexicographical comparisons
-  StringLt,
-  StringLte,
-  StringGt,
-  StringGte,
-  StringEq,
-  StringNeq,
-
-  FnCallExpression,
-
-  BoolLiteral,
-  BoolNot,
-  BoolAnd,
-  BoolOr,
-
-  UnitLiteral
+    // --- Binární operátory (priorita 2 až 5) ---
+    BinaryMul,     // * (priorita 2, levá)
+    BinaryDiv,     // / (priorita 2, levá)
+    BinaryAdd,     // + (priorita 3, levá - pro čísla i řetězce/konkatenaci)
+    BinarySub,     // - (priorita 3, levá)
+    
+    // --- Relační operátory (priorita 4 a 5) ---
+    OpLt,          // <  (priorita 4, bez asociativity)
+    OpLte,         // <= (priorita 4, bez asociativity)
+    OpGt,          // >  (priorita 4, bez asociativity)
+    OpGte,         // >= (priorita 4, bez asociativity)
+    OpEq,          // == (priorita 5, bez asociativity)
+    OpNeq          // != (priorita 5, bez asociativity)
 } ExpressionKind;
 
+const char *expression_kind_to_string(ExpressionKind kind);
+int map_token_to_index(TokenType type);
+
 typedef struct SUnaryExpression {
-  char *symbol;
+    Expression *operand;
 } UnaryExpression;
 
 typedef struct SBinaryExpression {
-  char *a;
-  char *b;
+    Expression *a;
+    Expression *b;
 } BinaryExpression;
 
 typedef struct SFnCall {
@@ -170,10 +185,12 @@ typedef struct SFnCall {
 } FnCall;
 
 typedef union UExpressionValue {
-  UnaryExpression *unary;
-  BinaryExpression *binary;
-  FnCall *call;
+    UnaryExpression *unary;
+    BinaryExpression *binary;
+    FnCall *call;
+    char *text;
 } ExpressionValue;
+
 
 typedef struct SExpression {
   ExpressionKind kind;

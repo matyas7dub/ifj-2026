@@ -2,7 +2,7 @@ CC     = gcc
 CFLAGS = -Wall -Wextra
 FORMAT = clang-format
 
-SOURCES = main.c scanner.c scanner.h input.c input.h error.c error.h parser.c parser.h
+SOURCES = main.c scanner.c scanner.h input.c input.h error.c error.h parser.c parser.h stack.c stack.h
 TARGET  = ifj-compiler
 
 .PHONY: format clean
