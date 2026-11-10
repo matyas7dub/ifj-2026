@@ -4,6 +4,7 @@
  */
 
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -97,7 +98,7 @@ void indent_increase(Indents *indents, int level) {
     indents->levels[indents->top] = level;
   } else {
     fprintf(stderr, "Chyba: prekroceny maximalny level indentu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 }
 
@@ -107,7 +108,7 @@ void indent_decrease(Indents *indents) {
     indents->top--;
   } else {
     fprintf(stderr, "Chyba: pokus o zmensenie indentu pod 0!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 }
 
@@ -144,7 +145,7 @@ char *read_identifier(int first_char, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   buffer[length++] = (char)first_char;
@@ -171,7 +172,7 @@ char *read_identifier(int first_char, int *current_column,
       char *new_buffer = realloc(buffer, capacity * sizeof(char));
       if (new_buffer == NULL) {
         fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       buffer = new_buffer;
     }
@@ -202,7 +203,7 @@ char *read_string(int *current_line, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba pamate pri stringu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   int c;
@@ -210,7 +211,7 @@ char *read_string(int *current_line, int *current_column,
     (*current_column)++;
 
     if (c == '\n') {
-      exit(1);
+      error_exit(LEX_ERR);
     }
 
     if (c == '"') {
@@ -248,13 +249,13 @@ char *read_string(int *current_line, int *current_column,
           fprintf(stderr,
                   "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
                   *current_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         c = (char)(v1 * 16 + v2);
         break;
       }
       default:
-        exit(1);
+        error_exit(LEX_ERR);
       }
     }
 
@@ -262,7 +263,7 @@ char *read_string(int *current_line, int *current_column,
       capacity = capacity * 2;
       char *new_buffer = realloc(buffer, capacity * sizeof(char));
       if (new_buffer == NULL) {
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       buffer = new_buffer;
     }
@@ -270,7 +271,7 @@ char *read_string(int *current_line, int *current_column,
   }
 
   if (!foundEnd) {
-    exit(1);
+    error_exit(LEX_ERR);
   }
 
   buffer[length] = '\0';
@@ -287,7 +288,7 @@ char *read_multiline_string(int *current_line, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba pamate pri stringu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   int c;
@@ -314,7 +315,7 @@ char *read_multiline_string(int *current_line, int *current_column,
         char *new_buffer = realloc(buffer, capacity * sizeof(char));
         if (new_buffer == NULL) {
           fprintf(stderr, "Chyba pri realokacii pamate!\n");
-          exit(99);
+          error_exit(INTERNAL_ERR);
         }
         buffer = new_buffer;
       }
@@ -325,7 +326,7 @@ char *read_multiline_string(int *current_line, int *current_column,
   }
 
   fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
-  exit(1);
+  error_exit(LEX_ERR);
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
@@ -359,7 +360,7 @@ int get_token(Token *token, int *current_line, int *current_column,
     }
 
     if (c == '\t') {
-      exit(1);
+      error_exit(LEX_ERR);
     }
 
     if (g_foundIndent && c == ' ') {
@@ -392,7 +393,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (indent_current_level(&g_indents) != g_spaceCount) {
           fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
                   *current_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         g_pending_dedents = needed - 1;
         token->type = DEDENT;
@@ -485,7 +486,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (depth > 0) {
           fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         if (hasNewline) {
           int rest;
@@ -494,7 +495,7 @@ int get_token(Token *token, int *current_line, int *current_column,
             if (rest == '\t' || !isspace(rest)) {
               fprintf(stderr, "Chyba po komentari na riadku %d!\n",
                       *current_line);
-              exit(1);
+              error_exit(LEX_ERR);
             }
           }
           if (rest == '\n') {
@@ -576,7 +577,7 @@ int get_token(Token *token, int *current_line, int *current_column,
             value > INT_MAX) {
           fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       } else {
         char *end = NULL;
@@ -585,7 +586,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (end == lexeme || *end != '\0' || errno == ERANGE) {
           fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       }
       return 1;
@@ -710,7 +711,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         (*current_column)++;
         if (ch != word[w]) {
           fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n", token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       }
       token->type = TOKEN_MAIN;
@@ -739,7 +740,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       (*current_column)++;
       if (next != '&') {
         fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n", token_line);
-        exit(1);
+        error_exit(LEX_ERR);
       }
       token->type = SYMBOL_AND;
       token->attribute = NULL;
@@ -752,7 +753,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       (*current_column)++;
       if (next != '|') {
         fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n", token_line);
-        exit(1);
+        error_exit(LEX_ERR);
       }
       token->type = SYMBOL_OR;
       token->attribute = NULL;
@@ -761,7 +762,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       return 1;
     }
     default:
-      exit(1);
+      error_exit(LEX_ERR);
     }
   }
 
@@ -811,8 +812,8 @@ Tokens get_tokens(String *input_string) {
   tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
   if (tokens.arrayPtr == NULL) {
     fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    exit(99);
-  }
+    error_exit(INTERNAL_ERR);
+  };
 
   while (get_token(&t, &current_line, &current_column, &buffer_stream)) {
     tokens.arrayPtr[tokens.length] = t;
@@ -823,7 +824,7 @@ Tokens get_tokens(String *input_string) {
           realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
       if (new_buffer == NULL) {
         fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       tokens.arrayPtr = new_buffer;
     }
