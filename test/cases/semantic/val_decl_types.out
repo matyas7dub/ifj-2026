@@ -13,4 +13,4 @@ func run() -> Unit
   val d: Double = (DoubleLiteral 1.5)
   val s: String = (StringLiteral x)
   val b: Boolean = (BoolLiteral true)
-  val u: Unit = (UnitLiteral null)
+  val u: Unit = (UnitLiteral ?)

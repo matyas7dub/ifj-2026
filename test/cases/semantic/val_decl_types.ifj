@@ -6,4 +6,4 @@ def run(): Unit =
  val d = 1.5
  val s = "x"
  val b = true
- val u = null
+ val u = ()

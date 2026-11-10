@@ -4,4 +4,4 @@ func f() -> Unit
   var s = (StringLiteral hello world)
   var t = (BoolLiteral true)
   var v = (BoolLiteral false)
-  var n = (UnitLiteral null)
+  var n = (UnitLiteral ?)

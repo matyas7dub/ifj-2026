@@ -13,4 +13,4 @@ func run() -> Unit
   var d: Double = (DoubleLiteral 1.5)
   var s: String = (StringLiteral text)
   var b: Boolean = (BoolLiteral true)
-  var u: Unit = (UnitLiteral null)
+  var u: Unit = (UnitLiteral ?)

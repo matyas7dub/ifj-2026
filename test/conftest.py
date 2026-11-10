@@ -63,7 +63,7 @@ def build_driver():
 
 
 def lint_cases():
-    for file in CASE_DIR.glob("**"):
+    for file in CASE_DIR.glob("**/*"):
         if not file.is_file():
             continue
 
