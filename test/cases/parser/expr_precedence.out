@@ -1,0 +1,7 @@
+func f() -> Int
+  var r = (BinaryAdd (+) (IntegerLiteral 1) (BinaryMul (*) (IntegerLiteral 2) (IntegerLiteral 3)))
+  assign r = (BinaryMul (*) (BinaryAdd (+) (IntegerLiteral 1) (IntegerLiteral 2)) (IntegerLiteral 3))
+  assign r = (BinarySub (-) (BinarySub (-) (IntegerLiteral 10) (IntegerLiteral 4)) (IntegerLiteral 3))
+  assign r = (BinaryDiv (/) (BinaryDiv (/) (IntegerLiteral 10) (IntegerLiteral 2)) (IntegerLiteral 5))
+  var b = (OpLt (<) (BinaryAdd (+) (IntegerLiteral 1) (IntegerLiteral 2)) (BinaryMul (*) (IntegerLiteral 3) (IntegerLiteral 4)))
+  return (IdentifierExpression r)

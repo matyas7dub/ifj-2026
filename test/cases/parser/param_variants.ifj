@@ -1,0 +1,10 @@
+import ifj26.*
+
+def no_params(): Int =
+ return 1
+
+def one(a: Int): Int =
+ return a
+
+def many(a: Int, b: Double, c: String, d: Unit): Unit =
+ return

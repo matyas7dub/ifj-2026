@@ -1,0 +1,5 @@
+func f() -> Unit
+  var i = (IntegerLiteral 0)
+  while (OpLt (<) (IdentifierExpression i) (IntegerLiteral 3))
+    assign i = (BinaryAdd (+) (IdentifierExpression i) (IntegerLiteral 1))
+  return (no expression)

@@ -1,0 +1,3 @@
+func f() -> Unit
+  var foo = (IntegerLiteral 42)
+  val bar = (IntegerLiteral 67)

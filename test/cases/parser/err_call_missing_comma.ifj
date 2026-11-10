@@ -1,0 +1,5 @@
+import ifj26.*
+
+def f(): Int =
+ var x = foo(1 2)
+ return x

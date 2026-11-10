@@ -1,0 +1,4 @@
+func f() -> Unit
+  var x = (IntegerLiteral 1)
+  assign x = (IntegerLiteral 2)
+  assign x = (IdentifierExpression x)

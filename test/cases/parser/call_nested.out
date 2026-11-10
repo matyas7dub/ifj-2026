@@ -1,0 +1,7 @@
+func inner(a: Int) -> Int
+  return (IdentifierExpression a)
+func outer(a: Int, b: Int) -> Int
+  return (IdentifierExpression a)
+func f() -> Unit
+  var x = (FnCall outer (FnCall inner (IntegerLiteral 1)) (IntegerLiteral 2))
+  var y = (FnCall outer (FnCall outer (IntegerLiteral 1) (IntegerLiteral 2)) (FnCall outer (IntegerLiteral 3) (IntegerLiteral 4)))

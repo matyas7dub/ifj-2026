@@ -1,0 +1,7 @@
+func f() -> Unit
+  var i = (IntegerLiteral 42)
+  var d = (DoubleLiteral 3.14)
+  var s = (StringLiteral hello world)
+  var t = (BoolLiteral true)
+  var v = (BoolLiteral false)
+  var n = (UnitLiteral null)

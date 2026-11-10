@@ -1,0 +1,10 @@
+import ifj26.*
+
+def get(): Int =
+ return 1
+
+def f(): Int =
+ if get() < 2 then
+  return get()
+ else
+  return 3

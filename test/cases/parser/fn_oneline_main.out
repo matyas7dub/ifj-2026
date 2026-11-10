@@ -1,0 +1,2 @@
+func f() -> Int
+  expr (IntegerLiteral 42)
