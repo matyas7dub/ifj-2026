@@ -710,3 +710,22 @@ void debug_print_program(Program *program) {
   }
   fprintf(stderr, "====================================================\n\n");
 }
+
+char *stringify_type(ExpressionType type) {
+  switch (type) {
+  case IntExpr:
+    return "integer";
+  case DoubleExpr:
+    return "double";
+  case StringExpr:
+    return "string";
+  case UnitExpr:
+    return "unit";
+  case BooleanExpr:
+    return "boolean";
+  case UnknownExpr:
+    return "unknown";
+  }
+
+  return stringify_type(UnknownExpr);
+}

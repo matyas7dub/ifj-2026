@@ -3,6 +3,8 @@
 
 #include "src/parser.h"
 #include "src/scanner.h"
+#include "src/semantic.h"
+#include "src/symtable.h"
 
 int main() {
   int c = getc(stdin);
@@ -20,6 +22,10 @@ int main() {
   Program *program_tree = parse_program(tokens.arrayPtr, tokens.length);
   free_tokens(&tokens);
 
+  init_symtable();
+  analyze_program(program_tree);
+
+  free_symtable();
   free_program(program_tree);
   string_free(&input_string);
   return 0;

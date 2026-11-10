@@ -12,7 +12,7 @@
 // from the assignment
 #define LEX_ERR 1
 #define SYNTAX_ERR 2
-#define MISSING_FN_ERR 3
+#define MISSING_ERR 3
 #define DECLARATION_ERR 4
 #define CARDINALITY_ERR 5
 #define TYPE_ERR 6
