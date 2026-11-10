@@ -175,6 +175,7 @@ typedef union UStatementUnion {
 } StatementUnion;
 
 typedef struct SStatement Statement;
+// TODO: position metadata
 struct SStatement {
   Statement *next;
   StatementKind kind;
@@ -227,5 +228,7 @@ Token *peek_nth_token(uint32_t n);
 void unget_token(void);
 bool token_breaks_line(Token *token);
 void debug_print_program(Program *program);
+
+char *stringify_type(ExpressionType type);
 
 #endif
