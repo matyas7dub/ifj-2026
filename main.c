@@ -5,7 +5,6 @@
 #include "input.h"
 #include "scanner.h"
 
-
 int main() {
   int c = getc(stdin);
   if (c == EOF) {

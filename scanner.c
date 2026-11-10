@@ -136,7 +136,8 @@ TokenType resolve_keyword(const char *lexeme) {
 }
 
 // Funkcia na precitanie celeho slova/identifikatora zo vstupu
-char *read_identifier(int first_char, int *current_column, Buffer *buffer_stream) {
+char *read_identifier(int first_char, int *current_column,
+                      Buffer *buffer_stream) {
   int capacity = 16;
   int length = 0;
 
@@ -192,7 +193,8 @@ static int hex_value(int c) {
 }
 
 // Funkcia na citanie textoveho retazca v úvodzovkách
-char *read_string(int *current_line, int *current_column, Buffer *buffer_stream) {
+char *read_string(int *current_line, int *current_column,
+                  Buffer *buffer_stream) {
   int capacity = 32;
   int length = 0;
   bool foundEnd = false;
@@ -276,7 +278,8 @@ char *read_string(int *current_line, int *current_column, Buffer *buffer_stream)
 }
 
 // Funkcia na citanie viacriadkoveho textoveho retazca """  """
-char *read_multiline_string(int *current_line, int *current_column, Buffer *buffer_stream) {
+char *read_multiline_string(int *current_line, int *current_column,
+                            Buffer *buffer_stream) {
   int capacity = 32;
   int length = 0;
   int quote_run = 0;
@@ -326,7 +329,8 @@ char *read_multiline_string(int *current_line, int *current_column, Buffer *buff
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
-int get_token(Token *token, int *current_line, int *current_column, Buffer *buffer_stream) {
+int get_token(Token *token, int *current_line, int *current_column,
+              Buffer *buffer_stream) {
   int c;
 
   if (!g_indents_initialized) {
@@ -386,8 +390,7 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
           indent_decrease(&g_indents);
         }
         if (indent_current_level(&g_indents) != g_spaceCount) {
-          fprintf(stderr,
-                  "Chyba: nespravny dedent na riadku %d!\n",
+          fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
                   *current_line);
           exit(1);
         }
@@ -425,7 +428,8 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
 
       char *lexeme;
       if (multiline) {
-        lexeme = read_multiline_string(current_line, current_column, buffer_stream);
+        lexeme =
+            read_multiline_string(current_line, current_column, buffer_stream);
       } else {
         lexer_ungetc(buffer_stream, next1);
         (*current_column)--;
@@ -444,7 +448,8 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
 
       if (next == '/') {
         int comment_c;
-        while ((comment_c = lexer_getc(buffer_stream)) != '\n' && comment_c != EOF) {
+        while ((comment_c = lexer_getc(buffer_stream)) != '\n' &&
+               comment_c != EOF) {
           (*current_column)++;
         }
         if (comment_c == '\n') {
@@ -478,7 +483,8 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
           prev = cc;
         }
         if (depth > 0) {
-          fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n", token_line);
+          fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
+                  token_line);
           exit(1);
         }
         if (hasNewline) {
@@ -486,7 +492,8 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
           while ((rest = lexer_getc(buffer_stream)) != '\n' && rest != EOF) {
             (*current_column)++;
             if (rest == '\t' || !isspace(rest)) {
-              fprintf(stderr, "Chyba po komentari na riadku %d!\n", *current_line);
+              fprintf(stderr, "Chyba po komentari na riadku %d!\n",
+                      *current_line);
               exit(1);
             }
           }
@@ -565,8 +572,10 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
         char *end = NULL;
         errno = 0;
         long value = strtol(lexeme, &end, 10);
-        if (end == lexeme || *end != '\0' || errno == ERANGE || value > INT_MAX) {
-          fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n", token_line);
+        if (end == lexeme || *end != '\0' || errno == ERANGE ||
+            value > INT_MAX) {
+          fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
+                  token_line);
           exit(1);
         }
       } else {
@@ -574,7 +583,8 @@ int get_token(Token *token, int *current_line, int *current_column, Buffer *buff
         errno = 0;
         strtod(lexeme, &end);
         if (end == lexeme || *end != '\0' || errno == ERANGE) {
-          fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n", token_line);
+          fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
+                  token_line);
           exit(1);
         }
       }
