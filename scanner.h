@@ -85,12 +85,6 @@ typedef struct {
   Token *arrayPtr;
 } Tokens;
 
-struct String {
-  char *data;
-  size_t length;
-  size_t capacity;
-};
-
 Tokens get_tokens(String *input_string);
 
 // Bezpecne uvolni cele pole tokenov vratane ich atributov
