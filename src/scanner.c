@@ -329,8 +329,8 @@ char *read_multiline_string(int *current_line, int *current_column,
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
-int get_token(Token *token, int *current_line, int *current_column,
-              Buffer *buffer_stream) {
+void get_token(Token *token, int *current_line, int *current_column,
+               Buffer *buffer_stream) {
   int c;
 
   if (!g_indents_initialized) {
@@ -344,7 +344,7 @@ int get_token(Token *token, int *current_line, int *current_column,
     token->attribute = NULL;
     token->line = *current_line;
     token->column = 0;
-    return 1;
+    return;
   }
 
   while ((c = lexer_getc(buffer_stream)) != EOF) {
@@ -379,7 +379,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         token->attribute = NULL;
         token->line = *current_line;
         token->column = g_spaceCount;
-        return 1;
+        return;
       } else if (g_spaceCount < current_level) {
         int needed = 0;
         while (g_indents.top - needed > 0 &&
@@ -399,7 +399,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         token->attribute = NULL;
         token->line = *current_line;
         token->column = g_spaceCount;
-        return 1;
+        return;
       }
       continue;
     }
@@ -439,7 +439,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->line = token_line;
       token->column = token_indent;
       token->attribute = lexeme;
-      return 1;
+      return;
     }
 
     if (c == '/') {
@@ -514,7 +514,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
 
     if (c == 'i') {
@@ -537,7 +537,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         token->attribute = NULL;
         token->line = token_line;
         token->column = token_indent;
-        return 1;
+        return;
       }
 
       buffer_stream->index = start_index;
@@ -556,7 +556,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         free(lexeme);
         token->attribute = NULL;
       }
-      return 1;
+      return;
     }
 
     if (c >= '0' && c <= '9') {
@@ -588,7 +588,7 @@ int get_token(Token *token, int *current_line, int *current_column,
           exit(1);
         }
       }
-      return 1;
+      return;
     }
 
     switch (c) {
@@ -605,7 +605,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '<': {
       int next = lexer_getc(buffer_stream);
@@ -620,7 +620,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '=': {
       int next = lexer_getc(buffer_stream);
@@ -635,74 +635,74 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '(':
       token->type = SYMBOL_OPENING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ')':
       token->type = SYMBOL_CLOSING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '{':
       token->type = SYMBOL_OPENING_COMPLEX_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '}':
       token->type = SYMBOL_CLOSING_COMPLEX_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ':':
       token->type = SYMBOL_DOUBLE_DOTS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ';':
       token->type = SYMBOL_SEMICOLON;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '*':
       token->type = SYMBOL_MULTIPLY;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '+':
       token->type = SYMBOL_PLUS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '-':
       token->type = SYMBOL_MINUS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '.':
       token->type = SYMBOL_DOT;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ',':
       token->type = SYMBOL_COMMA;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '@': {
       const char *word = "main";
       for (int w = 0; word[w] != '\0'; w++) {
@@ -717,7 +717,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '!': {
       int next = lexer_getc(buffer_stream);
@@ -732,7 +732,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '&': {
       int next = lexer_getc(buffer_stream);
@@ -745,7 +745,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '|': {
       int next = lexer_getc(buffer_stream);
@@ -758,7 +758,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     default:
       exit(1);
@@ -775,14 +775,14 @@ int get_token(Token *token, int *current_line, int *current_column,
     token->attribute = NULL;
     token->line = *current_line;
     token->column = 0;
-    return 1;
+    return;
   }
 
   token->type = TOKEN_EOF;
   token->attribute = NULL;
   token->line = *current_line;
   token->column = *current_column;
-  return 0;
+  return;
 }
 
 static void free_tokens_internal(void *data) {
@@ -814,7 +814,8 @@ Tokens get_tokens(String *input_string) {
     exit(99);
   }
 
-  while (get_token(&t, &current_line, &current_column, &buffer_stream)) {
+  while (true) {
+    get_token(&t, &current_line, &current_column, &buffer_stream);
     tokens.arrayPtr[tokens.length] = t;
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
