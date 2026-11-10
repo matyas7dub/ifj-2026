@@ -3,6 +3,8 @@
 #ifndef IFJ_2026_INPUT_H
 #define IFJ_2026_INPUT_H
 
+#include <stddef.h>
+
 #define STRING_DEFAULT_MALLOC 1024
 
 typedef struct {
