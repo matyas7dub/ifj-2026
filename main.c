@@ -1,6 +1,9 @@
 // Autor: xhankod00
 #include <stdio.h>
 
+#include "input.h"
+#include "ir.h"
+#include "ir_generator.h"
 #include "parser.h"
 #include "scanner.h"
 #include "semantic.h"
@@ -24,6 +27,19 @@ int main() {
 
   analyze_program(program_tree);
 
+  IRProgram *ir = ir_create();
+  if (ir == NULL) {
+    fprintf(stderr, "Nepodarilo se vytvorit IR.\n");
+    return 99;
+  }
+
+  if (!ir_generate_program(ir, program_tree)) {
+    fprintf(stderr, "IR generation failed.\n");
+    ir_free(ir);
+    return 99;
+  }
+
+  ir_free(ir);
   free_symtable();
   free_program(program_tree);
   string_free(&input_string);

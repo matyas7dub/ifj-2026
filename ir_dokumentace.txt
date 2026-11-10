@@ -1,0 +1,321 @@
+/*
+# Dokumentace IR – Intermediate Representation
+
+## 1. Základní charakteristika
+
+IR (Intermediate Representation) je mezireprezentace programu mezi AST a cílovým kódem. Slouží k převodu syntaktického stromu na posloupnost jednoduchých instrukcí, které následně zpracovává backend.
+
+IR je reprezentováno lineárním seznamem instrukcí. Každá instrukce obsahuje operační kód a tři operandy.
+
+```c
+typedef struct {
+    IROpcode opcode;
+    IROperand result;
+    IROperand arg1;
+    IROperand arg2;
+} IRInstruction;
+```
+
+## 2. Typy operandů
+
+Operand může představovat dočasnou proměnnou, běžnou proměnnou, konstantu, funkci nebo návěští.
+
+| Typ | Význam |
+|---|---|
+| `IR_OPERAND_NONE` | Nepoužitý operand |
+| `IR_OPERAND_TEMP` | Identifikátor dočasné proměnné |
+| `IR_OPERAND_VARIABLE` | Název proměnné |
+| `IR_OPERAND_INT` | Celočíselná konstanta |
+| `IR_OPERAND_FLOAT` | Desetinná konstanta |
+| `IR_OPERAND_STRING` | Řetězcová konstanta |
+| `IR_OPERAND_BOOL` | Logická konstanta |
+| `IR_OPERAND_NIL` | Nil konstanta |
+| `IR_OPERAND_UNIT` | Hodnota Unit |
+| `IR_OPERAND_FUNCTION` | Název funkce |
+| `IR_OPERAND_LABEL` | Identifikátor návěští |
+
+Nepoužitý operand se ve výpisu reprezentuje znakem `_`. Hodnota Unit se vypisuje jako `()`.
+
+## 3. Operační kódy
+
+### 3.1 Datové operace
+
+| Instrukce | Význam |
+|---|---|
+| `MOVE` | Přiřazení hodnoty do proměnné |
+| `DECLARE` | Deklarace proměnné |
+| `ADD` | Sčítání nebo konkatenace řetězců |
+| `SUB` | Odčítání |
+| `MUL` | Násobení |
+| `DIV` | Dělení |
+| `NEG` | Unární změna znaménka |
+
+### 3.2 Relační operace
+
+| Instrukce | Význam |
+|---|---|
+| `LT` | Menší než |
+| `LTE` | Menší nebo rovno |
+| `GT` | Větší než |
+| `GTE` | Větší nebo rovno |
+| `EQ` | Rovnost |
+| `NEQ` | Nerovnost |
+
+### 3.3 Logické operace
+
+| Instrukce | Význam |
+|---|---|
+| `AND` | Logický součin |
+| `OR` | Logický součet |
+| `NOT` | Logická negace |
+
+### 3.4 Řízení toku programu
+
+| Instrukce | Význam |
+|---|---|
+| `LABEL` | Definice návěští |
+| `JUMP` | Nepodmíněný skok |
+| `JUMP_IF` | Podmíněný skok |
+
+### 3.5 Funkce a volání
+
+| Instrukce | Význam |
+|---|---|
+| `FUNCTION` | Začátek definice funkce |
+| `FUNCTION_END` | Konec definice funkce |
+| `PARAM` | Definice parametru funkce |
+| `ARG` | Předání argumentu funkci |
+| `CALL` | Volání funkce |
+| `RETURN` | Návrat z funkce |
+
+`NOP` představuje instrukci bez operace.
+
+## 4. Formáty instrukcí
+
+Každá instrukce používá tři operandy: `result`, `arg1` a `arg2`.
+
+### MOVE
+
+Přiřazuje hodnotu do proměnné.
+
+```text
+MOVE result, arg1, _
+```
+
+- `result` – cílová proměnná
+- `arg1` – přiřazovaná hodnota
+
+Příklad:
+
+```text
+MOVE x, 10, _
+```
+
+### DECLARE
+
+Deklaruje proměnnou.
+
+```text
+DECLARE result, arg1, arg2
+```
+
+- `result` – název proměnné
+- `arg1` – příznak konstanty
+- `arg2` – ExpressionType
+
+Příklad:
+
+```text
+DECLARE x, true, 5
+```
+
+### Aritmetické operace
+
+```text
+ADD result, arg1, arg2
+SUB result, arg1, arg2
+MUL result, arg1, arg2
+DIV result, arg1, arg2
+```
+
+- `result` – cílová dočasná proměnná
+- `arg1` – první operand
+- `arg2` – druhý operand
+
+Příklad:
+
+```text
+ADD t1, a, b
+```
+
+### Relační operace
+
+```text
+LT result, arg1, arg2
+LTE result, arg1, arg2
+GT result, arg1, arg2
+GTE result, arg1, arg2
+EQ result, arg1, arg2
+NEQ result, arg1, arg2
+```
+
+Výsledkem je logická hodnota uložená v dočasné proměnné.
+
+### Unární operace
+
+```text
+NEG result, arg1, _
+NOT result, arg1, _
+```
+
+### LABEL
+
+Definuje návěští.
+
+```text
+LABEL result, _, _
+```
+
+### JUMP
+
+Provádí nepodmíněný skok.
+
+```text
+JUMP result, _, _
+```
+
+### JUMP_IF
+
+Provádí podmíněný skok podle logické hodnoty.
+
+```text
+JUMP_IF result, arg1, arg2
+```
+
+- `result` – podmínka
+- `arg1` – návěští při splnění podmínky
+- `arg2` – návěští při nesplnění podmínky
+
+### FUNCTION
+
+Označuje začátek definice funkce.
+
+```text
+FUNCTION result, _, _
+```
+
+- `result` – název funkce
+
+### PARAM
+
+Definuje parametr funkce.
+
+```text
+PARAM result, arg1, _
+```
+
+- `result` – název parametru
+- `arg1` – index parametru
+
+Indexování parametrů začíná od nuly.
+
+### ARG
+
+Předává argument funkci.
+
+```text
+ARG _, arg1, arg2
+```
+
+- `arg1` – hodnota argumentu
+- `arg2` – index argumentu
+
+Indexování argumentů začíná od nuly.
+
+### CALL
+
+Provádí volání funkce.
+
+```text
+CALL result, arg1, arg2
+```
+
+- `result` – dočasná proměnná pro návratovou hodnotu
+- `arg1` – název volané funkce
+- `arg2` – počet argumentů
+
+Příklad:
+
+```text
+ARG _, 5, 0
+CALL t1, factorial, 1
+```
+
+### RETURN
+
+Ukončuje vykonávání funkce a vrací hodnotu.
+
+```text
+RETURN _, arg1, _
+```
+
+- `arg1` – návratová hodnota
+
+Pokud funkce nevrací žádnou hodnotu, použije se operand Unit:
+
+```text
+RETURN _, (), _
+```
+
+## 5. Dočasné proměnné
+
+Dočasné proměnné slouží k uchovávání mezivýsledků výpočtů a návratových hodnot funkcí.
+
+Jejich identifikátory jsou generovány automaticky a mají tvar `t1`, `t2`, `t3` atd.
+
+Příklad:
+
+```text
+MUL t1, y, 2
+ADD t2, x, t1
+SUB t3, t2, 5
+MOVE z, t3, _
+```
+
+## 6. Návěští a řízení toku
+
+Návěští slouží k implementaci podmíněných příkazů a cyklů.
+
+Identifikátory návěští mají tvar `L1`, `L2`, `L3` atd.
+
+Podmíněný příkaz se realizuje pomocí instrukce `JUMP_IF` a odpovídajících návěští.
+
+Cyklus se realizuje pomocí návěští pro kontrolu podmínky, tělo cyklu a skok zpět na kontrolu podmínky.
+
+## 7. Volání funkcí
+
+Volání funkce se skládá ze dvou částí:
+
+1. Předání jednotlivých argumentů pomocí instrukcí `ARG`.
+2. Samotné volání pomocí instrukce `CALL`.
+
+Argumenty jsou indexovány od nuly. Počet argumentů je uveden v instrukci `CALL`.
+
+Návratová hodnota se ukládá do dočasné proměnné.
+
+## 8. Generování IR
+
+Generování IR probíhá rekurzivně nad AST.
+
+- Výrazy se převádějí na posloupnosti instrukcí.
+- Deklarace generují instrukci `DECLARE`.
+- Přiřazení generují instrukci `MOVE`.
+- Podmínky a cykly využívají návěští a skokové instrukce.
+- Volání funkcí využívají instrukce `ARG` a `CALL`.
+- Návraty z funkcí využívají instrukci `RETURN`.
+
+Generování příkazů sleduje, zda již došlo k ukončení aktuálního toku programu. Po dosažení příkazu `return` se další příkazy v daném toku negenerují.
+
+Podmíněný příkaz je reprezentován jako příkaz, nikoliv jako výraz.
+
+*/

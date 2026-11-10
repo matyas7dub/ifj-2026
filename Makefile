@@ -2,7 +2,7 @@ CC     = gcc
 CFLAGS = -Wall -Wextra -std=gnu11
 FORMAT = clang-format
 
-SOURCES = main.c scanner.c input.c error.c parser.c stack.c expression.c bvs.c symtable.c semantic.c
+SOURCES = main.c scanner.c input.c error.c parser.c stack.c expression.c bvs.c symtable.c semantic.c ir.c ir_generator.c
 TARGET  = ifj-compiler
 
 .PHONY: format clean
