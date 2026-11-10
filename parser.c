@@ -54,6 +54,12 @@ void set_tokens(Token *tokens, uint32_t count) {
 Token *next_token() {
   if (tokens_remaining == 0) {
     fprintf(stderr, "Unexpectedly ran out of tokens\n");
+#ifdef DEBUG
+    token_ptr--;
+    fprintf(stderr, "Last token was %s (%i:%i)\n",
+            stringify_token(token_ptr->type), token_ptr->line,
+            token_ptr->column);
+#endif
     error_exit(SYNTAX_ERR);
   }
 
@@ -334,6 +340,11 @@ static int input_token_index(Token *token, bool expect_operand) {
     return 15;
   }
 
+  // 2. identifikator v rade je uz dalsi vyraz
+  if (!expect_operand && index == 12) {
+    return 13;
+  }
+
   /*
    * Token nepatří do výrazu.
    * Pro precedenční analýzu představuje konec výrazu.
@@ -475,7 +486,9 @@ Expression *parse_expression(void) {
     }
 
     if (relation == 'E') {
-      error_exit(SYNTAX_ERR);
+      error_at(SYNTAX_ERR, token->line, token->column,
+               "Undefined %s relation for %iX%i\n",
+               stringify_token(token->type), stack_index, input_index);
     }
 
     error_exit(INTERNAL_ERR);
