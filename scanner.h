@@ -56,6 +56,7 @@ typedef enum {
   SYMBOL_DOUBLE_DOTS,             // :
   SYMBOL_SEMICOLON,               // ;
   SYMBOL_DOT,                     // .
+  SYMBOL_COMMA,                   // ,
   SYMBOL_IMPORT_IFJ26,            // import ifj26.*
 
   // LITERALS

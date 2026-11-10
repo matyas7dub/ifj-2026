@@ -697,6 +697,12 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->line = token_line;
       token->column = token_indent;
       return 1;
+    case ',':
+      token->type = SYMBOL_COMMA;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return 1;
     case '@': {
       const char *word = "main";
       for (int w = 0; word[w] != '\0'; w++) {
