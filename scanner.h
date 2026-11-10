@@ -1,4 +1,4 @@
-// Author: xhankod00
+// Autor: xhankod00
 
 #ifndef IFJ_2026_SCANNER_H
 #define IFJ_2026_SCANNER_H

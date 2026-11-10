@@ -14,7 +14,7 @@ int main() {
   int c = getc(stdin);
   if (c == EOF) {
     fprintf(stderr, "Nebol dany program na analyzu.\n");
-    return 1; // nie som si isty aka chyba to je, ale nakolko entry point je scanner, tak for now je to jeho vec
+    return 1;
   }
   ungetc(c, stdin);
 
