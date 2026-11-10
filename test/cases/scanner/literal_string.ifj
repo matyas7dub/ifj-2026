@@ -1,0 +1,4 @@
+val a = ""
+val b = "hello world"
+val c = "tab:\t nl:\n quote:\" back:\\ hex:\x41\x2b\x7e"
+val d = "weird !@#$%^&* chars"

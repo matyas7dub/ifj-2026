@@ -1,0 +1,7 @@
+// leading comment
+val x = 1 // trailing comment
+val y = 2 /* inline */ + 3
+/* multi
+   line /* nested */ comment */
+val z = 4
+val s = "not // a /* comment */"

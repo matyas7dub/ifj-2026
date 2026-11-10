@@ -1,0 +1,13 @@
+identifier a
+`==`
+`=`
+identifier b
+identifier c
+`<=`
+`>`
+identifier d
+`!`
+identifier e
+`!=`
+identifier f
+EOF

@@ -1,0 +1,7 @@
+val doc = """
+line one with some words here
+another line with even more words in it
+and a third line to push the length up high
+
+"""
+val x = 1

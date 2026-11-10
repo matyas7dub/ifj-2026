@@ -1,0 +1,5 @@
+val empty = """"""
+val doc = """
+tiny "" doc
+"""
+val x = 1

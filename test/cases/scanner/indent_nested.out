@@ -1,0 +1,20 @@
+`if`
+identifier a
+`then`
+indent
+`if`
+identifier b
+`then`
+indent
+identifier x
+`=`
+int 1
+dedent
+identifier y
+`=`
+int 2
+dedent
+identifier z
+`=`
+int 3
+EOF
