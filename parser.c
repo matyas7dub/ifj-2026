@@ -1,8 +1,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "expression.h"
 #include "error.h"
+#include "expression.h"
 #include "parser.h"
 #include "scanner.h"
 

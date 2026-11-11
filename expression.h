@@ -2,8 +2,8 @@
 #define EXPRESSION_H
 
 #include "parser.h"
-#include "stack.h"
 #include "scanner.h"
+#include "stack.h"
 
 typedef enum EExpressionKind {
   /* Literals */
@@ -19,13 +19,13 @@ typedef enum EExpressionKind {
   UnaryNeg, // -
 
   /* Binary operators */
-  BinaryMul, // * 
+  BinaryMul, // *
   BinaryDiv, // /
   BinaryAdd, // +
   BinarySub, // -
 
   /* Compare operators */
-  OpLt,  //  < 
+  OpLt,  //  <
   OpLte, // <=
   OpGt,  //  >
   OpGte, // >=
@@ -36,30 +36,30 @@ typedef enum EExpressionKind {
 typedef struct SExpression Expression;
 
 typedef struct SUnaryExpression {
-    Expression *operand;
+  Expression *operand;
 } UnaryExpression;
 
 typedef struct SBinaryExpression {
-    Expression *a;
-    Expression *b;
+  Expression *a;
+  Expression *b;
 } BinaryExpression;
 
 typedef struct SFnCall {
-    char *fn;
-    Expression **args;
-    uint32_t arg_count;
+  char *fn;
+  Expression **args;
+  uint32_t arg_count;
 } FnCall;
 
 typedef union UExpressionValue {
-    UnaryExpression *unary;
-    BinaryExpression *binary;
-    FnCall *call;
-    char *text;
+  UnaryExpression *unary;
+  BinaryExpression *binary;
+  FnCall *call;
+  char *text;
 } ExpressionValue;
 
 struct SExpression {
-    ExpressionKind kind;
-    ExpressionValue data;
+  ExpressionKind kind;
+  ExpressionValue data;
 };
 
 const char *expression_kind_to_string(ExpressionKind kind);
@@ -78,7 +78,8 @@ Expression *create_leaf_expression(StackItem item);
 Expression *create_unary_expression(TokenType op, Expression *operand);
 
 /* Creates an expression with a binary operator */
-Expression *create_binary_expression(TokenType op, Expression *left, Expression *right);
+Expression *create_binary_expression(TokenType op, Expression *left,
+                                     Expression *right);
 
 /* Deallocates expression memory */
 void free_expression(Expression *node);

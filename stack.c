@@ -3,9 +3,9 @@
 #include "error.h"
 #include "parser.h"
 
+#include "expression.h"
 #include <stdio.h>
 #include <stdlib.h>
-#include "expression.h"
 
 /* Creates stack */
 Stack *stack_init(int capacity) {

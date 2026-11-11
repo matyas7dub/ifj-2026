@@ -1,6 +1,6 @@
-#include "parser.h"
 #include "expression.h"
 #include "error.h"
+#include "parser.h"
 #include "scanner.h"
 #include <stdbool.h>
 #include <stdio.h>
@@ -10,29 +10,30 @@
 #define STACK_CAPACITY 20
 
 typedef enum {
-    PREC_PLUS = 0,
-    PREC_MINUS = 1,
-    PREC_MULTIPLY = 2,
-    PREC_DIVIDE = 3,
-    PREC_LESS = 4,
-    PREC_LESS_EQUAL = 5,
-    PREC_GREATER = 6,
-    PREC_GREATER_EQUAL = 7,
-    PREC_EQUALS = 8,
-    PREC_NOT_EQUALS = 9,
-    
-    PREC_OPEN_BRACKET = 10,
-    PREC_CLOSE_BRACKET = 11,
-    PREC_OPERAND = 12,      // 'i' (identifikátory, literály)
-    PREC_EOF = 13,          // '$'
-    
-    PREC_UNARY_PLUS = 14,   // 'u+'
-    PREC_UNARY_MINUS = 15,  // 'u-'
-    
-    PREC_TABLE_SIZE = 16
+  PREC_PLUS = 0,
+  PREC_MINUS = 1,
+  PREC_MULTIPLY = 2,
+  PREC_DIVIDE = 3,
+  PREC_LESS = 4,
+  PREC_LESS_EQUAL = 5,
+  PREC_GREATER = 6,
+  PREC_GREATER_EQUAL = 7,
+  PREC_EQUALS = 8,
+  PREC_NOT_EQUALS = 9,
+
+  PREC_OPEN_BRACKET = 10,
+  PREC_CLOSE_BRACKET = 11,
+  PREC_OPERAND = 12, // 'i' (identifikátory, literály)
+  PREC_EOF = 13,     // '$'
+
+  PREC_UNARY_PLUS = 14,  // 'u+'
+  PREC_UNARY_MINUS = 15, // 'u-'
+
+  PREC_TABLE_SIZE = 16
 } PrecIndex;
 
 /* Precedence table with priorites */
+// clang-format off
 char prec_table[PREC_TABLE_SIZE][PREC_TABLE_SIZE] = {
     /*           +    -    *    /    <   <=    >   >=   ==   !=    (    )    i    $   u+   u- */
 
@@ -56,8 +57,7 @@ char prec_table[PREC_TABLE_SIZE][PREC_TABLE_SIZE] = {
     /*14 u+ */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
     /*15 u- */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'}
 };
-
-
+// clang-format on
 
 /* Converts token type to precedence table index */
 int map_token_to_index(TokenType type) {
@@ -236,24 +236,24 @@ static char *copy_text(const char *source) {
 
 /* Returns the current token index in the precedence table */
 static int input_token_index(Token *token, bool expect_operand) {
-    int index = map_token_to_index(token->type);
+  int index = map_token_to_index(token->type);
 
-    if (expect_operand && token->type == SYMBOL_PLUS) {
-        return PREC_UNARY_PLUS;
-    }
+  if (expect_operand && token->type == SYMBOL_PLUS) {
+    return PREC_UNARY_PLUS;
+  }
 
-    if (expect_operand && token->type == SYMBOL_MINUS) {
-        return PREC_UNARY_MINUS;
-    }
+  if (expect_operand && token->type == SYMBOL_MINUS) {
+    return PREC_UNARY_MINUS;
+  }
 
-    if (!expect_operand && index == PREC_OPERAND) {
-        return PREC_EOF; // nebo jiné ošetření
-    }
-    if (index == -1) {
-        return PREC_EOF;
-    }
+  if (!expect_operand && index == PREC_OPERAND) {
+    return PREC_EOF; // nebo jiné ošetření
+  }
+  if (index == -1) {
+    return PREC_EOF;
+  }
 
-    return index;
+  return index;
 }
 
 /* Returns precendence table index of stack item */
@@ -286,14 +286,14 @@ static void push_nonterminal(Stack *stack, Expression *ast) {
                                 .is_unary = false});
 }
 
-
 /* Performs a stack reduction and pushes a non-terminal*/
 static void parse_reduce(Stack *stack) {
   StackItem handle[4];
   int count = 0;
   bool found_stop = false;
 
-  /* Gradually popping elements from the stack until encountering the stop marker (STACK_STOP) */
+  /* Gradually popping elements from the stack until encountering the stop
+   * marker (STACK_STOP) */
   while (stack->top >= 0) {
     StackItem item = stack_pop(stack);
 
@@ -316,7 +316,8 @@ static void parse_reduce(Stack *stack) {
     error_exit(SYNTAX_ERR);
   }
 
-  /* Reversing the extracted elements (popping from the stack stores them backwards in handle) */
+  /* Reversing the extracted elements (popping from the stack stores them
+   * backwards in handle) */
   for (int i = 0; i < count / 2; i++) {
     StackItem temp = handle[i];
     handle[i] = handle[count - 1 - i];
@@ -391,7 +392,8 @@ Expression *parse_expression(void) {
   bool expect_operand = true;
   int previous_line = 0;
 
-  /* Pushes the EOF sentinel onto the bottom of the stack as the initial symbol */
+  /* Pushes the EOF sentinel onto the bottom of the stack as the initial symbol
+   */
   stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                 .token_type = TOKEN_EOF,
                                 .ast_node = NULL,
@@ -406,23 +408,24 @@ Expression *parse_expression(void) {
     }
 
     /* Expression is not in one line -> syntax error */
-    if(previous_line != 0 && previous_line != token->line){
+    if (previous_line != 0 && previous_line != token->line) {
       error_exit(SYNTAX_ERR);
     }
 
     previous_line = token->line;
     int input_index = input_token_index(token, expect_operand);
 
-    /* Successful exit: Input is EOF (index 13) and the stack holds only the root of the AST */
+    /* Successful exit: Input is EOF (index 13) and the stack holds only the
+     * root of the AST */
     if (input_index == PREC_EOF && stack->top == 1 &&
         stack->items[0].type == STACK_TERMINAL &&
         stack->items[0].token_type == TOKEN_EOF &&
         stack->items[1].type == STACK_NONTERMINAL &&
         stack->items[1].ast_node != NULL) {
-        
-        Expression *result = stack->items[1].ast_node;
-        stack_free(stack);
-        return result;
+
+      Expression *result = stack->items[1].ast_node;
+      stack_free(stack);
+      return result;
     }
 
     /* Finds the topmost terminal on the stack (ignoring non-terminals) */
@@ -434,16 +437,18 @@ Expression *parse_expression(void) {
 
     int stack_index = stack_item_index(*top_terminal);
 
-    if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE || 
-        input_index < 0 || input_index >= PREC_TABLE_SIZE) {
-        error_exit(SYNTAX_ERR);
+    if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE || input_index < 0 ||
+        input_index >= PREC_TABLE_SIZE) {
+      error_exit(SYNTAX_ERR);
     }
 
-    /* Determines the relation between the top of the stack and the input token from the table */
+    /* Determines the relation between the top of the stack and the input token
+     * from the table */
     char relation = prec_table[stack_index][input_index];
 
     if (relation == '<' || relation == '=') {
-      /* If the relation is '<', push a marker onto the stack for future reduction (handle) */
+      /* If the relation is '<', push a marker onto the stack for future
+       * reduction (handle) */
       if (relation == '<')
         stack_insert_stop(stack);
 
@@ -451,7 +456,8 @@ Expression *parse_expression(void) {
         error_exit(SYNTAX_ERR);
 
       token = next_token();
-      bool unary = (input_index == PREC_UNARY_PLUS || input_index == PREC_UNARY_MINUS);
+      bool unary =
+          (input_index == PREC_UNARY_PLUS || input_index == PREC_UNARY_MINUS);
 
       /* Push new terminal onto the stack */
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
@@ -493,7 +499,6 @@ Expression *create_leaf_expression(StackItem item) {
   if (node == NULL) {
     error_exit(INTERNAL_ERR);
   }
-
 
   /* Assign literal type */
   switch (item.token_type) {
@@ -573,14 +578,15 @@ Expression *create_unary_expression(TokenType op, Expression *operand) {
 }
 
 /* Creates an expression with a binary operator */
-Expression *create_binary_expression(TokenType op, Expression *left, Expression *right) {
+Expression *create_binary_expression(TokenType op, Expression *left,
+                                     Expression *right) {
   Expression *node = calloc(1, sizeof(Expression));
 
   if (node == NULL) {
     error_exit(INTERNAL_ERR);
   }
 
-/* Assign operator */
+  /* Assign operator */
   switch (op) {
   case SYMBOL_MULTIPLY:
     node->kind = BinaryMul;
@@ -684,7 +690,6 @@ void free_expression(Expression *node) {
       free(node->data.unary);
     }
     break;
-
 
     /* Literals */
   case IntegerLiteral:
