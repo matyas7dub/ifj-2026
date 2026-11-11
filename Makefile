@@ -1,5 +1,5 @@
 CC     = gcc
-CFLAGS = -Wall -Wextra
+CFLAGS = -Wall -Wextra -std=gnu11
 FORMAT = clang-format
 
 SOURCES = main.c scanner.c scanner.h input.c input.h error.c error.h parser.c parser.h stack.c stack.h expression.c expression.h
