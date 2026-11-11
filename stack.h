@@ -24,14 +24,28 @@ typedef struct {
   int capacity;
 } Stack;
 
+/* Creates stack */
 Stack *stack_init(int capacity);
+
+/* Frees stack memory */
 void stack_free(Stack *s);
+
+/* Pushes item onto stack */
 void stack_push(Stack *s, StackItem item);
+
+/* Pops stack item */
 StackItem stack_pop(Stack *s);
+
+/* Returns stack item on top of the stack */
 StackItem *stack_top(Stack *s);
+
+/* Returns topest terminal on the stack */
 StackItem *stack_top_terminal(Stack *s);
+
+/* Inserts stop onto stack */
 void stack_insert_stop(Stack *s);
+
+/* Prints stack, used for debug */
 void print_stack(Stack *expression_stack);
-int stack_item_index(StackItem item);
 
 #endif

@@ -1,0 +1,703 @@
+#include "parser.h"
+#include "expression.h"
+#include "error.h"
+#include "scanner.h"
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define STACK_CAPACITY 20
+
+typedef enum {
+    PREC_PLUS = 0,
+    PREC_MINUS = 1,
+    PREC_MULTIPLY = 2,
+    PREC_DIVIDE = 3,
+    PREC_LESS = 4,
+    PREC_LESS_EQUAL = 5,
+    PREC_GREATER = 6,
+    PREC_GREATER_EQUAL = 7,
+    PREC_EQUALS = 8,
+    PREC_NOT_EQUALS = 9,
+    
+    PREC_OPEN_BRACKET = 10,
+    PREC_CLOSE_BRACKET = 11,
+    PREC_OPERAND = 12,      // 'i' (identifikátory, literály)
+    PREC_EOF = 13,          // '$'
+    
+    PREC_UNARY_PLUS = 14,   // 'u+'
+    PREC_UNARY_MINUS = 15,  // 'u-'
+    
+    PREC_TABLE_SIZE = 16
+} PrecIndex;
+
+/* Precedence table with priorites */
+char prec_table[PREC_TABLE_SIZE][PREC_TABLE_SIZE] = {
+    /*           +    -    *    /    <   <=    >   >=   ==   !=    (    )    i    $   u+   u- */
+
+    /*0  +  */ {'>', '>', '<', '<', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
+    /*1  -  */ {'>', '>', '<', '<', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
+    /*2  *  */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
+    /*3  /  */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
+
+    /*4  <  */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+    /*5  <= */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+    /*6  >  */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+    /*7  >= */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+    /*8  == */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+    /*9  != */ {'<', '<', '<', '<', 'E', 'E', 'E', 'E', 'E', 'E', '<', '>', '<', '>', '<', '<'},
+
+    /*10 (  */ {'<', '<', '<', '<', '<', '<', '<', '<', '<', '<', '<', '=', '<', 'E', '<', '<'},
+    /*11 )  */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', 'E', '>', 'E', '>', '>', '>'},
+    /*12 i  */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', 'E', '>', 'E', '>', '>', '>'},
+    /*13 $  */ {'<', '<', '<', '<', '<', '<', '<', '<', '<', '<', '<', 'E', '<', 'E', '<', '<'},
+
+    /*14 u+ */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'},
+    /*15 u- */ {'>', '>', '>', '>', '>', '>', '>', '>', '>', '>', '<', '>', '<', '>', '<', '<'}
+};
+
+
+
+/* Converts token type to precedence table index */
+int map_token_to_index(TokenType type) {
+  switch (type) {
+  case SYMBOL_PLUS:
+    return 0;
+  case SYMBOL_MINUS:
+    return 1;
+  case SYMBOL_MULTIPLY:
+    return 2;
+  case SYMBOL_DIVIDE:
+    return 3;
+
+  case SYMBOL_LESS:
+    return 4;
+  case SYMBOL_LESS_OR_EQUAL:
+    return 5;
+  case SYMBOL_GREATER:
+    return 6;
+  case SYMBOL_GREATER_OR_EQUAL:
+    return 7;
+  case SYMBOL_EQUALS:
+    return 8;
+  case SYMBOL_NOT_EQUALS:
+    return 9;
+
+  case SYMBOL_OPENING_ROUND_BRACKET:
+    return 10;
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+    return 11;
+
+  case TOKEN_IDENTIFIER:
+  case LITERAL_INT:
+  case LITERAL_DOUBLE:
+  case LITERAL_STRING:
+  case LITERAL_BOOLEAN:
+  case KEYWORD_TRUE:
+  case KEYWORD_FALSE:
+  case KEYWORD_NULL:
+    return 12;
+
+  case TOKEN_EOF:
+    return 13;
+
+  default:
+    return -1;
+  }
+}
+
+/* Converts an expression type to a string, used for debugging */
+const char *expression_kind_to_string(ExpressionKind kind) {
+  switch (kind) {
+  case IntegerLiteral:
+    return "IntegerLiteral";
+  case DoubleLiteral:
+    return "DoubleLiteral";
+  case StringLiteral:
+    return "StringLiteral";
+  case BoolLiteral:
+    return "BoolLiteral";
+  case UnitLiteral:
+    return "UnitLiteral";
+  case IdentifierExpression:
+    return "IdentifierExpression";
+
+  case UnaryPos:
+    return "UnaryPos (+)";
+  case UnaryNeg:
+    return "UnaryNeg (-)";
+
+  case BinaryMul:
+    return "BinaryMul (*)";
+  case BinaryDiv:
+    return "BinaryDiv (/)";
+  case BinaryAdd:
+    return "BinaryAdd (+)";
+  case BinarySub:
+    return "BinarySub (-)";
+
+  case OpLt:
+    return "OpLt (<)";
+  case OpLte:
+    return "OpLte (<=)";
+  case OpGt:
+    return "OpGt (>)";
+  case OpGte:
+    return "OpGte (>=)";
+  case OpEq:
+    return "OpEq (==)";
+  case OpNeq:
+    return "OpNeq (!=)";
+
+  default:
+    return "UNKNOWN_EXPRESSION_KIND";
+  }
+}
+
+/* Recursive function for printing the AST, used for debugging */
+void debug_print_ast(Expression *node, int depth) {
+  if (node == NULL) {
+    for (int i = 0; i < depth; i++)
+      fprintf(stderr, "  ");
+    fprintf(stderr, "[NULL]\n");
+    return;
+  }
+
+  for (int i = 0; i < depth; i++) {
+    fprintf(stderr, "  ");
+  }
+
+  fprintf(stderr, "KIND: %s\n", expression_kind_to_string(node->kind));
+
+  switch (node->kind) {
+  case UnaryPos:
+  case UnaryNeg:
+    if (node->data.unary) {
+      for (int i = 0; i < depth + 1; i++)
+        fprintf(stderr, "  ");
+      fprintf(stderr, "└── operand:\n");
+      debug_print_ast(node->data.unary->operand, depth + 2);
+    }
+    break;
+
+  case BinaryMul:
+  case BinaryDiv:
+  case BinaryAdd:
+  case BinarySub:
+  case OpLt:
+  case OpLte:
+  case OpGt:
+  case OpGte:
+  case OpEq:
+  case OpNeq:
+    if (node->data.binary) {
+      for (int i = 0; i < depth + 1; i++)
+        fprintf(stderr, "  ");
+      fprintf(stderr, "├── left (a):\n");
+      debug_print_ast(node->data.binary->a, depth + 2);
+
+      for (int i = 0; i < depth + 1; i++)
+        fprintf(stderr, "  ");
+      fprintf(stderr, "└── right (b):\n");
+      debug_print_ast(node->data.binary->b, depth + 2);
+    }
+    break;
+
+  case IntegerLiteral:
+  case DoubleLiteral:
+  case StringLiteral:
+  case BoolLiteral:
+  case UnitLiteral:
+  case IdentifierExpression:
+    break;
+
+  default:
+    break;
+  }
+}
+
+/* Creates a copy of the string */
+static char *copy_text(const char *source) {
+  if (source == NULL) {
+    return NULL;
+  }
+
+  size_t length = strlen(source) + 1;
+  char *copy = malloc(length);
+
+  if (copy == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  memcpy(copy, source, length);
+  return copy;
+}
+
+/* Returns the current token index in the precedence table */
+static int input_token_index(Token *token, bool expect_operand) {
+    int index = map_token_to_index(token->type);
+
+    if (expect_operand && token->type == SYMBOL_PLUS) {
+        return PREC_UNARY_PLUS;
+    }
+
+    if (expect_operand && token->type == SYMBOL_MINUS) {
+        return PREC_UNARY_MINUS;
+    }
+
+    if (!expect_operand && index == PREC_OPERAND) {
+        return PREC_EOF; // nebo jiné ošetření
+    }
+    if (index == -1) {
+        return PREC_EOF;
+    }
+
+    return index;
+}
+
+/* Returns precendence table index of stack item */
+int stack_item_index(StackItem item) {
+  if (item.type != STACK_TERMINAL) {
+    return -1;
+  }
+
+  if (item.is_unary) {
+    if (item.token_type == SYMBOL_PLUS) {
+      return 14;
+    }
+
+    if (item.token_type == SYMBOL_MINUS) {
+      return 15;
+    }
+
+    return -1;
+  }
+
+  return map_token_to_index(item.token_type);
+}
+
+/* Pushes a non-terminal onto the stack */
+static void push_nonterminal(Stack *stack, Expression *ast) {
+  stack_push(stack, (StackItem){.type = STACK_NONTERMINAL,
+                                .token_type = TOKEN_EOF,
+                                .ast_node = ast,
+                                .attribute = NULL,
+                                .is_unary = false});
+}
+
+
+/* Performs a stack reduction and pushes a non-terminal*/
+static void parse_reduce(Stack *stack) {
+  StackItem handle[4];
+  int count = 0;
+  bool found_stop = false;
+
+  /* Gradually popping elements from the stack until encountering the stop marker (STACK_STOP) */
+  while (stack->top >= 0) {
+    StackItem item = stack_pop(stack);
+
+    /* Stop found */
+    if (item.type == STACK_STOP) {
+      found_stop = true;
+      break;
+    }
+
+    /* Too long handle -> syntax error */
+    if (count >= 4) {
+      error_exit(SYNTAX_ERR);
+    }
+
+    handle[count++] = item;
+  }
+
+  /* Stop not found -> syntax error */
+  if (!found_stop || count == 0) {
+    error_exit(SYNTAX_ERR);
+  }
+
+  /* Reversing the extracted elements (popping from the stack stores them backwards in handle) */
+  for (int i = 0; i < count / 2; i++) {
+    StackItem temp = handle[i];
+    handle[i] = handle[count - 1 - i];
+    handle[count - 1 - i] = temp;
+  }
+
+  /* E -> i */
+  if (count == 1 && handle[0].type == STACK_TERMINAL &&
+      map_token_to_index(handle[0].token_type) == 12) {
+
+    Expression *leaf = create_leaf_expression(handle[0]);
+    push_nonterminal(stack, leaf);
+    return;
+  }
+
+  /* E -> u+ E nebo E -> u- E */
+  if (count == 2 && handle[0].type == STACK_TERMINAL && handle[0].is_unary &&
+      handle[1].type == STACK_NONTERMINAL && handle[1].ast_node != NULL) {
+
+    Expression *node =
+        create_unary_expression(handle[0].token_type, handle[1].ast_node);
+
+    push_nonterminal(stack, node);
+    return;
+  }
+
+  /* E -> ( E ) */
+  if (count == 3 && handle[0].type == STACK_TERMINAL &&
+      handle[0].token_type == SYMBOL_OPENING_ROUND_BRACKET &&
+      handle[1].type == STACK_NONTERMINAL && handle[1].ast_node != NULL &&
+      handle[2].type == STACK_TERMINAL &&
+      handle[2].token_type == SYMBOL_CLOSING_ROUND_BRACKET) {
+
+    /* Závorky pouze odstraníme, AST zůstává stejné. */
+    push_nonterminal(stack, handle[1].ast_node);
+    return;
+  }
+
+  /* E -> E op E */
+  if (count == 3 && handle[0].type == STACK_NONTERMINAL &&
+      handle[0].ast_node != NULL && handle[1].type == STACK_TERMINAL &&
+      !handle[1].is_unary && handle[2].type == STACK_NONTERMINAL &&
+      handle[2].ast_node != NULL) {
+
+    int operator_index = map_token_to_index(handle[1].token_type);
+
+    if (operator_index < 0 || operator_index > 9) {
+      error_exit(SYNTAX_ERR);
+    }
+
+    /* Creates a binary AST node with left and right operands */
+    Expression *node = create_binary_expression(
+        handle[1].token_type, handle[0].ast_node, handle[2].ast_node);
+
+    push_nonterminal(stack, node);
+    return;
+  }
+
+  error_exit(SYNTAX_ERR);
+}
+
+/* Analyzes the expression using precedence parsing */
+Expression *parse_expression(void) {
+
+  /* Initializes the stack for precedence analysis */
+  Stack *stack = stack_init(STACK_CAPACITY);
+
+  if (stack == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  bool expect_operand = true;
+  int previous_line = 0;
+
+  /* Pushes the EOF sentinel onto the bottom of the stack as the initial symbol */
+  stack_push(stack, (StackItem){.type = STACK_TERMINAL,
+                                .token_type = TOKEN_EOF,
+                                .ast_node = NULL,
+                                .attribute = NULL,
+                                .is_unary = false});
+
+  while (true) {
+    Token *token = peek_token();
+
+    if (token == NULL) {
+      error_exit(INTERNAL_ERR);
+    }
+
+    /* Expression is not in one line -> syntax error */
+    if(previous_line != 0 && previous_line != token->line){
+      error_exit(SYNTAX_ERR);
+    }
+
+    previous_line = token->line;
+    int input_index = input_token_index(token, expect_operand);
+
+    /* Successful exit: Input is EOF (index 13) and the stack holds only the root of the AST */
+    if (input_index == PREC_EOF && stack->top == 1 &&
+        stack->items[0].type == STACK_TERMINAL &&
+        stack->items[0].token_type == TOKEN_EOF &&
+        stack->items[1].type == STACK_NONTERMINAL &&
+        stack->items[1].ast_node != NULL) {
+        
+        Expression *result = stack->items[1].ast_node;
+        stack_free(stack);
+        return result;
+    }
+
+    /* Finds the topmost terminal on the stack (ignoring non-terminals) */
+    StackItem *top_terminal = stack_top_terminal(stack);
+
+    if (top_terminal == NULL) {
+      error_exit(SYNTAX_ERR);
+    }
+
+    int stack_index = stack_item_index(*top_terminal);
+
+    if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE || 
+        input_index < 0 || input_index >= PREC_TABLE_SIZE) {
+        error_exit(SYNTAX_ERR);
+    }
+
+    /* Determines the relation between the top of the stack and the input token from the table */
+    char relation = prec_table[stack_index][input_index];
+
+    if (relation == '<' || relation == '=') {
+      /* If the relation is '<', push a marker onto the stack for future reduction (handle) */
+      if (relation == '<')
+        stack_insert_stop(stack);
+
+      if (input_index == PREC_EOF)
+        error_exit(SYNTAX_ERR);
+
+      token = next_token();
+      bool unary = (input_index == PREC_UNARY_PLUS || input_index == PREC_UNARY_MINUS);
+
+      /* Push new terminal onto the stack */
+      stack_push(stack, (StackItem){.type = STACK_TERMINAL,
+                                    .token_type = token->type,
+                                    .ast_node = NULL,
+                                    .attribute = token->attribute,
+                                    .is_unary = unary});
+
+      /* Updates the context to track whether an operand or an operator */
+      if (input_index == PREC_OPERAND || input_index == PREC_CLOSE_BRACKET) {
+        expect_operand = false;
+      } else {
+        expect_operand = true;
+      }
+
+      continue;
+    }
+    /* If relation s '>', reduction happens */
+    if (relation == '>') {
+      parse_reduce(stack);
+      continue;
+    }
+
+    /* Error relation */
+    if (relation == 'E') {
+      error_at(SYNTAX_ERR, token->line, token->column,
+               "Undefined %s relation for %iX%i\n",
+               stringify_token(token->type), stack_index, input_index);
+    }
+
+    error_exit(INTERNAL_ERR);
+  }
+}
+
+/* Creates leaf expression (literals) */
+Expression *create_leaf_expression(StackItem item) {
+  Expression *node = calloc(1, sizeof(Expression));
+
+  if (node == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+
+  /* Assign literal type */
+  switch (item.token_type) {
+  case TOKEN_IDENTIFIER:
+    node->kind = IdentifierExpression;
+    break;
+
+  case LITERAL_INT:
+    node->kind = IntegerLiteral;
+    break;
+
+  case LITERAL_DOUBLE:
+    node->kind = DoubleLiteral;
+    break;
+
+  case LITERAL_STRING:
+    node->kind = StringLiteral;
+    break;
+
+  case KEYWORD_TRUE:
+  case KEYWORD_FALSE:
+  case LITERAL_BOOLEAN:
+    node->kind = BoolLiteral;
+    break;
+
+  case KEYWORD_NULL:
+    node->kind = UnitLiteral;
+    break;
+
+  default:
+    free(node);
+    error_exit(SYNTAX_ERR);
+  }
+
+  const char *text = item.attribute;
+
+  if (text == NULL) {
+    if (item.token_type == KEYWORD_TRUE) {
+      text = "true";
+    } else if (item.token_type == KEYWORD_FALSE) {
+      text = "false";
+    } else if (item.token_type == KEYWORD_NULL) {
+      text = "null";
+    }
+  }
+
+  node->data.text = copy_text(text);
+
+  return node;
+}
+
+/* Creates an expression with a unary operator */
+Expression *create_unary_expression(TokenType op, Expression *operand) {
+  if (op != SYMBOL_MINUS && op != SYMBOL_PLUS) {
+    error_exit(SYNTAX_ERR);
+  }
+
+  Expression *node = calloc(1, sizeof(Expression));
+
+  if (node == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  /* Assign operator */
+  node->kind = (op == SYMBOL_MINUS) ? UnaryNeg : UnaryPos;
+
+  node->data.unary = malloc(sizeof(UnaryExpression));
+
+  if (node->data.unary == NULL) {
+    free(node);
+    error_exit(INTERNAL_ERR);
+  }
+
+  node->data.unary->operand = operand;
+
+  return node;
+}
+
+/* Creates an expression with a binary operator */
+Expression *create_binary_expression(TokenType op, Expression *left, Expression *right) {
+  Expression *node = calloc(1, sizeof(Expression));
+
+  if (node == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+/* Assign operator */
+  switch (op) {
+  case SYMBOL_MULTIPLY:
+    node->kind = BinaryMul;
+    break;
+
+  case SYMBOL_DIVIDE:
+    node->kind = BinaryDiv;
+    break;
+
+  case SYMBOL_PLUS:
+    node->kind = BinaryAdd;
+    break;
+
+  case SYMBOL_MINUS:
+    node->kind = BinarySub;
+    break;
+
+  case SYMBOL_LESS:
+    node->kind = OpLt;
+    break;
+
+  case SYMBOL_LESS_OR_EQUAL:
+    node->kind = OpLte;
+    break;
+
+  case SYMBOL_GREATER:
+    node->kind = OpGt;
+    break;
+
+  case SYMBOL_GREATER_OR_EQUAL:
+    node->kind = OpGte;
+    break;
+
+  case SYMBOL_EQUALS:
+    node->kind = OpEq;
+    break;
+
+  case SYMBOL_NOT_EQUALS:
+    node->kind = OpNeq;
+    break;
+
+  default:
+    free(node);
+    error_exit(SYNTAX_ERR);
+  }
+
+  node->data.binary = malloc(sizeof(BinaryExpression));
+
+  if (node->data.binary == NULL) {
+    free(node);
+    error_exit(INTERNAL_ERR);
+  }
+
+  node->data.binary->a = left;
+  node->data.binary->b = right;
+
+  return node;
+}
+
+/* Parses the expression, which may be empty */
+Expression *parse_expression_maybe(void) {
+  TokenType type = peek_token()->type;
+
+  if (type == DEDENT || type == TOKEN_EOF || type == KEYWORD_ELSE) {
+    return NULL;
+  }
+
+  return parse_expression();
+}
+
+/* Recursively Deallocates expression memory */
+void free_expression(Expression *node) {
+  if (node == NULL) {
+    return;
+  }
+
+  switch (node->kind) {
+  /* Binary expressions */
+  case BinaryMul:
+  case BinaryDiv:
+  case BinaryAdd:
+  case BinarySub:
+  case OpLt:
+  case OpLte:
+  case OpGt:
+  case OpGte:
+  case OpEq:
+  case OpNeq:
+    if (node->data.binary != NULL) {
+      free_expression(node->data.binary->a);
+      free_expression(node->data.binary->b);
+      free(node->data.binary);
+    }
+    break;
+
+  /* Unary expressions */
+  case UnaryPos:
+  case UnaryNeg:
+    if (node->data.unary != NULL) {
+      free_expression(node->data.unary->operand);
+      free(node->data.unary);
+    }
+    break;
+
+
+    /* Literals */
+  case IntegerLiteral:
+  case DoubleLiteral:
+  case StringLiteral:
+  case BoolLiteral:
+  case UnitLiteral:
+  case IdentifierExpression:
+    free(node->data.text);
+    break;
+
+    break;
+  }
+
+  free(node);
+}

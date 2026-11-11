@@ -5,7 +5,9 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include "expression.h"
 
+/* Creates stack */
 Stack *stack_init(int capacity) {
   if (capacity <= 0) {
     capacity = 20;
@@ -29,6 +31,7 @@ Stack *stack_init(int capacity) {
   return s;
 }
 
+/* Frees stack memory */
 void stack_free(Stack *s) {
   if (s == NULL) {
     return;
@@ -38,6 +41,7 @@ void stack_free(Stack *s) {
   free(s);
 }
 
+/* Pushes item onto stack */
 void stack_push(Stack *s, StackItem item) {
   if (s == NULL) {
     error_exit(INTERNAL_ERR);
@@ -59,6 +63,7 @@ void stack_push(Stack *s, StackItem item) {
   s->items[++s->top] = item;
 }
 
+/* Pops stack item */
 StackItem stack_pop(Stack *s) {
   if (s == NULL || s->top < 0) {
     error_exit(INTERNAL_ERR);
@@ -67,6 +72,7 @@ StackItem stack_pop(Stack *s) {
   return s->items[s->top--];
 }
 
+/* Returns stack item on top of the stack */
 StackItem *stack_top(Stack *s) {
   if (s == NULL || s->top < 0) {
     return NULL;
@@ -75,6 +81,7 @@ StackItem *stack_top(Stack *s) {
   return &s->items[s->top];
 }
 
+/* Returns topest terminal on the stack */
 StackItem *stack_top_terminal(Stack *s) {
   if (s == NULL) {
     return NULL;
@@ -89,12 +96,12 @@ StackItem *stack_top_terminal(Stack *s) {
   return NULL;
 }
 
+/* Inserts stop onto stack */
 void stack_insert_stop(Stack *s) {
   if (s == NULL) {
     error_exit(INTERNAL_ERR);
   }
 
-  /* Najdeme nejbližší terminál od vrcholu. */
   int terminal_index = -1;
 
   for (int i = s->top; i >= 0; i--) {
@@ -108,7 +115,6 @@ void stack_insert_stop(Stack *s) {
     error_exit(INTERNAL_ERR);
   }
 
-  /* Zvětšíme zásobník, pokud je potřeba. */
   if (s->top + 1 >= s->capacity) {
     int new_capacity = s->capacity * 2;
 
@@ -122,10 +128,6 @@ void stack_insert_stop(Stack *s) {
     s->capacity = new_capacity;
   }
 
-  /*
-   * STOP vložíme hned za nejbližší terminál.
-   * Ostatní položky posuneme o jednu pozici doprava.
-   */
   for (int i = s->top + 1; i > terminal_index + 1; i--) {
     s->items[i] = s->items[i - 1];
   }
@@ -139,6 +141,7 @@ void stack_insert_stop(Stack *s) {
   s->top++;
 }
 
+/* Prints stack, used for debug */
 void print_stack(Stack *expression_stack) {
   fprintf(stderr, "\n--- STAV ZÁSOBNÍKU (top=%d) ---\n", expression_stack->top);
   for (int i = 0; i <= expression_stack->top; i++) {
@@ -158,24 +161,4 @@ void print_stack(Stack *expression_stack) {
     fprintf(stderr, "\n");
   }
   fprintf(stderr, "-------------------------------\n");
-}
-
-int stack_item_index(StackItem item) {
-  if (item.type != STACK_TERMINAL) {
-    return -1;
-  }
-
-  if (item.is_unary) {
-    if (item.token_type == SYMBOL_PLUS) {
-      return 14;
-    }
-
-    if (item.token_type == SYMBOL_MINUS) {
-      return 15;
-    }
-
-    return -1;
-  }
-
-  return map_token_to_index(item.token_type);
 }
