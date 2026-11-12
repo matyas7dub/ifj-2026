@@ -1,5 +1,4 @@
 #include <stdlib.h>
-#include <string.h>
 
 #include "error.h"
 #include "expression.h"
@@ -109,7 +108,7 @@ void *checked_malloc(long size) {
   return allocation;
 }
 
-void cmp_token_type(Token *token, TokenType expected) {
+void assert_token_type(Token *token, TokenType expected) {
   if (token->type != expected) {
     error_at(SYNTAX_ERR, token->line, token->column, "Expected %s got %s\n",
              stringify_token(expected), stringify_token(token->type));
@@ -223,11 +222,11 @@ Statement *parse_declaration() {
   // FIXME: tady mi nejak nesedi LL gramatika
 
   token = next_token();
-  cmp_token_type(token, TOKEN_IDENTIFIER);
+  assert_token_type(token, TOKEN_IDENTIFIER);
   char *id = token->attribute;
   ExpressionType type = parse_maybe_type();
 
-  cmp_token_type(next_token(), SYMBOL_ASSIGN);
+  assert_token_type(next_token(), SYMBOL_ASSIGN);
 
   Expression *val = parse_expression();
 
@@ -241,10 +240,10 @@ Statement *parse_declaration() {
 
 Statement *parse_assignment() {
   Token *id_token = next_token();
-  cmp_token_type(id_token, TOKEN_IDENTIFIER);
+  assert_token_type(id_token, TOKEN_IDENTIFIER);
   char *id = id_token->attribute;
 
-  cmp_token_type(next_token(), SYMBOL_ASSIGN);
+  assert_token_type(next_token(), SYMBOL_ASSIGN);
 
   Expression *val = parse_expression();
 
@@ -257,11 +256,12 @@ Statement *parse_assignment() {
 }
 
 Statement *parse_if() {
-  cmp_token_type(next_token(), KEYWORD_IF);
+  assert_token_type(next_token(), KEYWORD_IF);
   Expression *condition = parse_expression();
-  cmp_token_type(next_token(), KEYWORD_THEN);
+  assert_token_type(next_token(), KEYWORD_THEN);
+  line_cmp = Greater;
   Statement *true_body = parse_statements();
-  cmp_token_type(next_token(), KEYWORD_ELSE);
+  assert_token_type(next_token(), KEYWORD_ELSE);
   Statement *false_body = parse_statements();
 
   Statement *stmt;
@@ -273,9 +273,10 @@ Statement *parse_if() {
 }
 
 Statement *parse_while() {
-  cmp_token_type(next_token(), KEYWORD_WHILE);
+  assert_token_type(next_token(), KEYWORD_WHILE);
   Expression *condition = parse_expression();
-  cmp_token_type(next_token(), KEYWORD_DO);
+  assert_token_type(next_token(), KEYWORD_DO);
+  line_cmp = Greater;
   Statement *body = parse_statements();
 
   Statement *stmt;
@@ -287,7 +288,7 @@ Statement *parse_while() {
 }
 
 Statement *parse_return() {
-  cmp_token_type(next_token(), KEYWORD_RETURN);
+  assert_token_type(next_token(), KEYWORD_RETURN);
   Expression *val = parse_expression_maybe();
 
   Statement *stmt;
@@ -331,7 +332,7 @@ Statement *parse_statement() {
 }
 
 Statement *parse_statements() {
-  cmp_token_type(next_token(), INDENT);
+  assert_token_type(next_token(), INDENT);
   Statement dummy;
   Statement *tail = &dummy;
 
@@ -365,7 +366,7 @@ void free_params(FnParam *data) {
 
 FnParam *parse_params() {
   Token *token = next_token();
-  cmp_token_type(token, SYMBOL_OPENING_ROUND_BRACKET);
+  assert_token_type(token, SYMBOL_OPENING_ROUND_BRACKET);
 
   token = next_token();
   if (token->type == SYMBOL_CLOSING_ROUND_BRACKET) {
@@ -389,21 +390,21 @@ FnParam *parse_params() {
     tail->next = param;
     tail = param;
 
-    cmp_token_type(token, TOKEN_IDENTIFIER);
+    assert_token_type(token, TOKEN_IDENTIFIER);
     param->id = token->attribute;
 
     token = next_token();
-    cmp_token_type(token, SYMBOL_DOUBLE_DOTS);
+    assert_token_type(token, SYMBOL_DOUBLE_DOTS);
 
     param->type = parse_type();
   } while ((token = next_token())->type == SYMBOL_COMMA &&
            (token = next_token()));
 
   if (multiline_params) {
-    cmp_token_type(token, DEDENT);
+    assert_token_type(token, DEDENT);
     token = next_token();
   }
-  cmp_token_type(token, SYMBOL_CLOSING_ROUND_BRACKET);
+  assert_token_type(token, SYMBOL_CLOSING_ROUND_BRACKET);
 
   FnParam *out = dummy_head->next;
   free(dummy_head);
@@ -434,16 +435,16 @@ FnDef *parse_fn_def() {
     token = next_token();
   }
 
-  cmp_token_type(token, KEYWORD_DEF);
+  assert_token_type(token, KEYWORD_DEF);
   token = next_token();
-  cmp_token_type(token, TOKEN_IDENTIFIER);
+  assert_token_type(token, TOKEN_IDENTIFIER);
   char *id = token->attribute;
 
   FnParam *params = parse_params();
   ExpressionType return_type = parse_maybe_type();
 
   token = next_token();
-  cmp_token_type(token, SYMBOL_ASSIGN);
+  assert_token_type(token, SYMBOL_ASSIGN);
 
   Statement *body = NULL;
   if (peek_token()->type == INDENT) {
@@ -475,11 +476,11 @@ FnDef *parse_fn_defs() {
 Program parse_program(Token *tokens, uint32_t token_count) {
   set_tokens(tokens, token_count);
 
-  cmp_token_type(next_token(), SYMBOL_IMPORT_IFJ26);
+  assert_token_type(next_token(), SYMBOL_IMPORT_IFJ26);
 
   FnDef *fns = parse_fn_defs();
 
-  cmp_token_type(next_token(), TOKEN_EOF);
+  assert_token_type(next_token(), TOKEN_EOF);
 
   return (Program){
       fns,
