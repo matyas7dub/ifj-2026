@@ -181,15 +181,21 @@ struct SStatement {
   StatementUnion value;
 };
 
+typedef struct SStatementBlock {
+  Statement *statements;
+  ExpressionType eval_type;
+  uint32_t scope_id;
+} StatementBlock;
+
 struct SConditional {
   Expression *condition;
-  Statement *true_branch;
-  Statement *false_branch;
+  StatementBlock *true_branch;
+  StatementBlock *false_branch;
 };
 
 struct SWhile {
   Expression *condition;
-  Statement *body;
+  StatementBlock *body;
 };
 
 typedef struct SFnParam FnParam;
@@ -205,7 +211,8 @@ struct SFnDef {
   char *id;
   FnParam *params;
   ExpressionType return_type;
-  Statement *body;
+  bool is_main;
+  StatementBlock *body;
 };
 
 typedef struct SProgram {
