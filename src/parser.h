@@ -201,8 +201,7 @@ struct SWhile {
 typedef struct SFnParam FnParam;
 struct SFnParam {
   FnParam *next;
-  char *id;
-  ExpressionType type;
+  Declaration dec;
 };
 
 typedef struct SFnDef FnDef;

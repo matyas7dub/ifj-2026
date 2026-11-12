@@ -407,7 +407,7 @@ void free_params(FnParam *data) {
   }
 
   FnParam *next = data->next;
-  free(data->id);
+  free(data->dec.symbol);
   free(data);
   free_params(next);
 }
@@ -435,16 +435,19 @@ FnParam *parse_params() {
       break;
     }
     FnParam *param = checked_malloc(sizeof(FnParam));
+    param->dec.constant = true;
+    param->dec.value = NULL;
     tail->next = param;
     tail = param;
+    tail->next = NULL;
 
     assert_token_type(token, TOKEN_IDENTIFIER);
-    param->id = strdup(token->attribute);
+    param->dec.symbol = strdup(token->attribute);
 
     token = next_token();
     assert_token_type(token, SYMBOL_DOUBLE_DOTS);
 
-    param->type = parse_type();
+    param->dec.type = parse_type();
   } while ((token = next_token())->type == SYMBOL_COMMA &&
            (token = next_token()));
 
@@ -688,8 +691,8 @@ void debug_print_program(Program *program) {
     if (p) {
       fprintf(stderr, "  Parameters:\n");
       while (p) {
-        fprintf(stderr, "    - %s : %s\n", p->id ? p->id : "?",
-                expr_type_str(p->type));
+        fprintf(stderr, "    - %s : %s\n", p->dec.symbol ? p->dec.symbol : "?",
+                expr_type_str(p->dec.type));
         p = p->next;
       }
     }
