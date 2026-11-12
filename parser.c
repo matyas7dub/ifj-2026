@@ -327,10 +327,19 @@ FnParam *parse_params() {
     return NULL;
   }
 
+  bool multiline_params = false;
+  if (token->type == INDENT) {
+    multiline_params = true;
+    token = next_token();
+  }
+
   FnParam *dummy_head = checked_malloc(sizeof(FnParam));
   FnParam *tail = dummy_head;
 
   do {
+    if (multiline_params && token->type == DEDENT) {
+      break;
+    }
     FnParam *param = checked_malloc(sizeof(FnParam));
     tail->next = param;
     tail = param;
@@ -345,6 +354,10 @@ FnParam *parse_params() {
   } while ((token = next_token())->type == SYMBOL_COMMA &&
            (token = next_token()));
 
+  if (multiline_params) {
+    cmp_token_type(token, DEDENT);
+    token = next_token();
+  }
   cmp_token_type(token, SYMBOL_CLOSING_ROUND_BRACKET);
 
   FnParam *out = dummy_head->next;
