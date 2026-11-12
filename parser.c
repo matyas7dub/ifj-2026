@@ -299,6 +299,9 @@ Statement *parse_statements() {
   while (peek_token()->type != DEDENT) {
     tail->next = parse_statement();
     tail = tail->next;
+    if (peek_token()->type == SYMBOL_SEMICOLON) {
+      next_token();
+    }
   }
   next_token(); // consume dedent
 
