@@ -30,7 +30,7 @@ typedef enum EExpressionKind {
   OpGt,  //  >
   OpGte, // >=
   OpEq,  // ==
-  OpNeq,  // !=
+  OpNeq, // !=
 
   /* Logical operators */
   UnaryNot,   // !
