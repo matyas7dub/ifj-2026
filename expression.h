@@ -30,7 +30,12 @@ typedef enum EExpressionKind {
   OpGt,  //  >
   OpGte, // >=
   OpEq,  // ==
-  OpNeq  // !=
+  OpNeq,  // !=
+
+  /* Logical operators */
+  UnaryNot,   // !
+  LogicalAnd, // &&
+  LogicalOr   // ||
 } ExpressionKind;
 
 typedef struct SExpression Expression;

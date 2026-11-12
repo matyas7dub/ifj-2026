@@ -126,8 +126,6 @@
 
 typedef struct SExpression Expression;
 
-extern char prec_table[16][16];
-
 typedef enum EExpressionType {
   IntExpr,
   DoubleExpr,
