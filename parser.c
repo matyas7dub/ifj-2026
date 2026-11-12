@@ -10,10 +10,43 @@ static Token *token_ptr;
 static uint32_t tokens_count;
 static uint32_t tokens_remaining;
 
+enum ELineCmp { Equal, Greater, GreaterEqual, Any };
+static enum ELineCmp line_cmp = Any;
+static uint32_t anchored_line = 0;
+
 void set_tokens(Token *tokens, uint32_t count) {
   token_ptr = tokens;
   tokens_count = count;
   tokens_remaining = count;
+}
+
+void assert_line(Token *token) {
+  switch (line_cmp) {
+  case Equal:
+    if (token->line != anchored_line) {
+      if (token->line > anchored_line) {
+        fprintf(stderr, "Unexpected newline on line %i\n", anchored_line);
+      }
+      // I don't think it can be less
+
+      error_exit(SYNTAX_ERR);
+    }
+    break;
+  case Greater:
+    if (token->line <= anchored_line) {
+      error_at(SYNTAX_ERR, token->line, token->column,
+               "Expected newline, got %s\n", stringify_token(token->type));
+      error_exit(SYNTAX_ERR);
+    }
+    __attribute__((fallthrough));
+  case GreaterEqual:
+    anchored_line = token->line;
+    line_cmp = Equal;
+    break;
+  case Any:
+    anchored_line = token->line;
+    break;
+  }
 }
 
 Token *next_token() {
@@ -28,6 +61,10 @@ Token *next_token() {
     error_exit(SYNTAX_ERR);
   }
 
+  if (token_ptr->type != DEDENT) {
+    assert_line(token_ptr);
+  }
+
   tokens_remaining--;
   return token_ptr++;
 }
@@ -40,6 +77,8 @@ void unget_token() {
     fprintf(stderr, "Tried to unget a nonexistent token\n");
     error_exit(SYNTAX_ERR);
   }
+
+  anchored_line = token_ptr->line;
 }
 
 Token *peek_token() {
@@ -293,19 +332,25 @@ Statement *parse_statement() {
 
 Statement *parse_statements() {
   cmp_token_type(next_token(), INDENT);
-  Statement *head = parse_statement();
-  Statement *tail = head;
+  Statement dummy;
+  Statement *tail = &dummy;
 
-  while (peek_token()->type != DEDENT) {
+  line_cmp = Equal;
+  do {
     tail->next = parse_statement();
     tail = tail->next;
+
     if (peek_token()->type == SYMBOL_SEMICOLON) {
       next_token();
+      line_cmp = GreaterEqual;
+    } else {
+      line_cmp = Greater;
     }
-  }
+  } while (peek_token()->type != DEDENT);
+  line_cmp = Any;
   next_token(); // consume dedent
 
-  return head;
+  return dummy.next;
 }
 
 void free_params(FnParam *data) {
@@ -382,6 +427,7 @@ void free_fn_defs(FnDef *data) {
 
 FnDef *parse_fn_def() {
   Token *token = next_token();
+  line_cmp = Any;
   bool is_main = false;
   if (token->type == TOKEN_MAIN) {
     is_main = true;
@@ -412,19 +458,18 @@ FnDef *parse_fn_def() {
 }
 
 FnDef *parse_fn_defs() {
-  FnDef *head = parse_fn_def();
-  FnDef *tail = head;
+  FnDef dummy;
+  FnDef *tail = &dummy;
 
-  while (true) {
-    Token *token = peek_token();
-    if (token->type != KEYWORD_DEF && token->type != TOKEN_MAIN) {
-      break;
-    }
+  Token *token;
+  do {
+    line_cmp = Greater; // always starts on a newline
     tail->next = parse_fn_def();
     tail = tail->next;
-  }
+    token = peek_token();
+  } while (token->type == KEYWORD_DEF || token->type == TOKEN_MAIN);
 
-  return head;
+  return dummy.next;
 }
 
 Program parse_program(Token *tokens, uint32_t token_count) {
