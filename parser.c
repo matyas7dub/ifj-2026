@@ -473,7 +473,12 @@ FnDef *parse_fn_defs() {
   return dummy.next;
 }
 
-Program parse_program(Token *tokens, uint32_t token_count) {
+void free_program(Program *data) {
+  free_fn_defs(data->functions);
+  free(data);
+}
+
+Program *parse_program(Token *tokens, uint32_t token_count) {
   set_tokens(tokens, token_count);
 
   assert_token_type(next_token(), SYMBOL_IMPORT_IFJ26);
@@ -482,9 +487,10 @@ Program parse_program(Token *tokens, uint32_t token_count) {
 
   assert_token_type(next_token(), TOKEN_EOF);
 
-  return (Program){
-      fns,
-  };
+  Program *program = checked_malloc(sizeof(Program));
+  program->functions = fns;
+
+  return program;
 }
 
 // Vložit do parser.c nebo vhodného souboru s debug funkcemi

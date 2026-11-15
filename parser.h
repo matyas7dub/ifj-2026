@@ -212,7 +212,9 @@ typedef struct SProgram {
   FnDef *functions;
 } Program;
 
-Program parse_program(Token *tokens, uint32_t token_count);
+Program *parse_program(Token *tokens, uint32_t token_count);
+void free_program(Program *data);
+
 Token *peek_token(void);
 Token *next_token(void);
 Token *peek_nth_token(uint32_t n);
