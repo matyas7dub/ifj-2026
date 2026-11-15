@@ -135,6 +135,8 @@ const char *expression_kind_to_string(ExpressionKind kind) {
     return "UnitLiteral";
   case IdentifierExpression:
     return "IdentifierExpression";
+  case FunctionCallExpression:
+    return "FunctionCallExpression";
 
   case UnaryPos:
     return "UnaryPos (+)";
@@ -241,6 +243,24 @@ void debug_print_ast(Expression *node, int depth) {
             node->data.text != NULL ? node->data.text : "(null)");
     break;
 
+  case FunctionCallExpression:
+    if (node->data.call != NULL) {
+      for (int i = 0; i < depth + 1; i++)
+        fprintf(stderr, "  ");
+
+      fprintf(stderr, "Function: %s\n",
+              node->data.call->fn != NULL ? node->data.call->fn : "(null)");
+
+      for (uint32_t i = 0; i < node->data.call->arg_count; i++) {
+        for (int j = 0; j < depth + 1; j++)
+          fprintf(stderr, "  ");
+
+        fprintf(stderr, "Argument %u:\n", i + 1);
+        debug_print_ast(node->data.call->args[i], depth + 2);
+      }
+    }
+    break;
+
   default:
     break;
   }
@@ -263,8 +283,15 @@ static char *copy_text(const char *source) {
   return copy;
 }
 
+static Expression *parse_function_call(void);
+
 /* Returns the current token index in the precedence table */
 static int input_token_index(Token *token, bool expect_operand) {
+
+  if (token->type == DEDENT) {
+    return PREC_EOF;
+  }
+
   int index = map_token_to_index(token->type);
 
   if (expect_operand && token->type == SYMBOL_PLUS) {
@@ -278,12 +305,8 @@ static int input_token_index(Token *token, bool expect_operand) {
   if (expect_operand && token->type == SYMBOL_NOT) {
     return PREC_NOT;
   }
-
-  if (!expect_operand && index == PREC_OPERAND) {
-    return PREC_EOF; // nebo jiné ošetření
-  }
   if (index == -1) {
-    return PREC_EOF;
+    return -1;
   }
 
   return index;
@@ -319,6 +342,7 @@ static void push_nonterminal(Stack *stack, Expression *ast) {
 
 /* Performs a stack reduction and pushes a non-terminal*/
 static void parse_reduce(Stack *stack) {
+
   StackItem handle[4];
   int count = 0;
   bool found_stop = false;
@@ -344,6 +368,13 @@ static void parse_reduce(Stack *stack) {
 
   /* Stop not found -> syntax error */
   if (!found_stop || count == 0) {
+    fprintf(stderr, "REDUCE ERROR: found_stop=%d, count=%d, top=%d\n",
+            found_stop, count, stack->top);
+
+    for (int i = 0; i <= stack->top; i++) {
+      fprintf(stderr, "stack[%d].type=%d\n", i, stack->items[i].type);
+    }
+
     error_exit(SYNTAX_ERR);
   }
 
@@ -359,7 +390,9 @@ static void parse_reduce(Stack *stack) {
   if (count == 1 && handle[0].type == STACK_TERMINAL &&
       map_token_to_index(handle[0].token_type) == 12) {
 
-    Expression *leaf = create_leaf_expression(handle[0]);
+    Expression *leaf = handle[0].ast_node != NULL
+                           ? handle[0].ast_node
+                           : create_leaf_expression(handle[0]);
     push_nonterminal(stack, leaf);
     return;
   }
@@ -410,6 +443,82 @@ static void parse_reduce(Stack *stack) {
   error_exit(SYNTAX_ERR);
 }
 
+static Expression *parse_function_call(void) {
+  Token *name = next_token();
+
+  if (name == NULL || name->type != TOKEN_IDENTIFIER) {
+    error_exit(SYNTAX_ERR);
+  }
+
+  Expression *node = calloc(1, sizeof(Expression));
+  FnCall *call = calloc(1, sizeof(FnCall));
+
+  if (node == NULL || call == NULL) {
+    free(node);
+    free(call);
+    error_exit(INTERNAL_ERR);
+  }
+
+  node->kind = FunctionCallExpression;
+  node->data.call = call;
+  call->fn = copy_text(name->attribute);
+
+  Token *token = next_token();
+
+  if (token == NULL || token->type != SYMBOL_OPENING_ROUND_BRACKET) {
+    error_exit(SYNTAX_ERR);
+  }
+
+  token = peek_token();
+
+  /* Volání bez argumentů: foo() */
+  if (token != NULL && token->type == SYMBOL_CLOSING_ROUND_BRACKET) {
+    next_token();
+    return node;
+  }
+
+  while (true) {
+    Expression *arg = parse_expression();
+
+    Expression **new_args =
+        realloc(call->args, sizeof(Expression *) * (call->arg_count + 1));
+
+    if (new_args == NULL) {
+      error_exit(INTERNAL_ERR);
+    }
+
+    call->args = new_args;
+    call->args[call->arg_count++] = arg;
+
+    token = peek_token();
+
+    if (token == NULL) {
+      error_exit(SYNTAX_ERR);
+    }
+
+    if (token->type == SYMBOL_CLOSING_ROUND_BRACKET) {
+      next_token();
+      break;
+    }
+
+    if (token->type != SYMBOL_COMMA) {
+      error_exit(SYNTAX_ERR);
+    }
+
+    next_token();
+
+    /* Za čárkou musí následovat další argument. */
+    token = peek_token();
+
+    if (token == NULL || token->type == SYMBOL_CLOSING_ROUND_BRACKET) {
+      error_exit(SYNTAX_ERR);
+    }
+  }
+
+  return node;
+}
+
+/* Analyzes the expression using precedence parsing */
 /* Analyzes the expression using precedence parsing */
 Expression *parse_expression(void) {
 
@@ -422,6 +531,7 @@ Expression *parse_expression(void) {
 
   bool expect_operand = true;
   uint32_t line = 0;
+  bool previous_was_unary = false;
 
   /* Pushes the EOF sentinel onto the bottom of the stack as the initial symbol
    */
@@ -439,22 +549,12 @@ Expression *parse_expression(void) {
       error_exit(INTERNAL_ERR);
     }
 
-    int input_index = input_token_index(token, expect_operand);
+    /* Line check */
+    if (line == 0) {
+      line = token->line;
+    }
 
-    /* Successful exit: Input is EOF (index 13) and the stack holds only the *
-     * root of the AST */
-    if (input_index == PREC_EOF) {
-      if (stack->top == 1 && stack->items[0].type == STACK_TERMINAL &&
-          stack->items[0].token_type == TOKEN_EOF &&
-          stack->items[1].type == STACK_NONTERMINAL &&
-          stack->items[1].ast_node != NULL) {
-
-        Expression *result = stack->items[1].ast_node;
-        stack_free(stack);
-        return result;
-      }
-
-      /* Finds the topmost terminal on the stack (ignoring non-terminals) */
+    if (token->line != line) {
       StackItem *top_terminal = stack_top_terminal(stack);
 
       if (top_terminal == NULL) {
@@ -469,8 +569,84 @@ Expression *parse_expression(void) {
         error_exit(SYNTAX_ERR);
       }
 
-      /* Determines the relation between the top of the stack and the input
-       * token from the table */
+      char relation = prec_table[stack_index][PREC_EOF];
+
+      if (relation == '>') {
+        parse_reduce(stack);
+        continue;
+      }
+
+      if (stack->top == 1 && stack->items[0].type == STACK_TERMINAL &&
+          stack->items[0].token_type == TOKEN_EOF &&
+          stack->items[1].type == STACK_NONTERMINAL &&
+          stack->items[1].ast_node != NULL) {
+
+        Expression *result = stack->items[1].ast_node;
+        stack_free(stack);
+        return result;
+      }
+
+      stack_free(stack);
+      error_at(SYNTAX_ERR, token->line, token->column, "%s",
+               "Incomplete expression\n");
+    }
+
+    int input_index = input_token_index(token, expect_operand);
+
+    if (input_index == PREC_OPERAND && token->type == TOKEN_IDENTIFIER &&
+        peek_nth_token(1) != NULL &&
+        peek_nth_token(1)->type == SYMBOL_OPENING_ROUND_BRACKET) {
+
+      Expression *call = parse_function_call();
+
+      stack_insert_stop(stack);
+
+      stack_push(stack, (StackItem){.type = STACK_TERMINAL,
+                                    .token_type = TOKEN_IDENTIFIER,
+                                    .ast_node = call,
+                                    .attribute = NULL,
+                                    .is_unary = false});
+
+      expect_operand = false;
+      previous_was_unary = false;
+      continue;
+    }
+
+    bool is_comma = token->type == SYMBOL_COMMA;
+    bool is_closing_bracket = token->type == SYMBOL_CLOSING_ROUND_BRACKET;
+
+    bool is_expression_end =
+        input_index == PREC_EOF || token->type == KEYWORD_THEN ||
+        token->type == KEYWORD_DO || token->type == SYMBOL_SEMICOLON;
+
+    if (is_expression_end || is_comma ||
+        (is_closing_bracket && stack->top == 1 &&
+         stack->items[1].type == STACK_NONTERMINAL)) {
+
+      if (stack->top == 1 && stack->items[0].type == STACK_TERMINAL &&
+          stack->items[0].token_type == TOKEN_EOF &&
+          stack->items[1].type == STACK_NONTERMINAL &&
+          stack->items[1].ast_node != NULL) {
+
+        Expression *result = stack->items[1].ast_node;
+        stack_free(stack);
+        return result;
+      }
+
+      StackItem *top_terminal = stack_top_terminal(stack);
+
+      if (top_terminal == NULL) {
+        stack_free(stack);
+        error_exit(SYNTAX_ERR);
+      }
+
+      int stack_index = stack_item_index(*top_terminal);
+
+      if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE) {
+        stack_free(stack);
+        error_exit(SYNTAX_ERR);
+      }
+
       char relation = prec_table[stack_index][PREC_EOF];
 
       if (relation == '>') {
@@ -483,18 +659,13 @@ Expression *parse_expression(void) {
                "Incomplete expression\n");
     }
 
-    /* Line check */
-    if (line == 0) {
-      line = token->line;
-    }
-
-    if (token->line != line) {
+    if (input_index < 0 || input_index >= PREC_TABLE_SIZE) {
       stack_free(stack);
       error_at(SYNTAX_ERR, token->line, token->column, "%s",
-               "Expression cannot span multiple lines\n");
+               "Unexpected token in expression\n");
     }
 
-    /* Finds the topmost terminal on the stack (ignoring non-terminals). */
+    /* Finds the topmost terminal on the stack (ignoring non-terminals) */
     StackItem *top_terminal = stack_top_terminal(stack);
 
     if (top_terminal == NULL) {
@@ -504,16 +675,13 @@ Expression *parse_expression(void) {
 
     int stack_index = stack_item_index(*top_terminal);
 
-    if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE || input_index < 0 ||
-        input_index >= PREC_TABLE_SIZE) {
+    if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE) {
       stack_free(stack);
       error_exit(SYNTAX_ERR);
     }
 
-    /*
-     * Determines the relation between the top of the stack
-     * and the input token from the precedence table.
-     */
+    /* Determines the relation between the top of the stack and the input
+     * token from the table */
     char relation = prec_table[stack_index][input_index];
 
     if (relation == '<' || relation == '=') {
@@ -528,8 +696,16 @@ Expression *parse_expression(void) {
         error_exit(INTERNAL_ERR);
       }
 
-      bool unary =
-          (input_index == PREC_UNARY_PLUS || input_index == PREC_UNARY_MINUS);
+      bool unary = (input_index == PREC_UNARY_PLUS ||
+                    input_index == PREC_UNARY_MINUS || input_index == PREC_NOT);
+
+      if (unary && previous_was_unary) {
+        stack_free(stack);
+        error_at(SYNTAX_ERR, token->line, token->column, "%s",
+                 "Multiple unary operators cannot be consecutive\n");
+      }
+
+      previous_was_unary = unary;
 
       /* Push new terminal onto the stack. */
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
@@ -794,6 +970,14 @@ void free_expression(Expression *node) {
     free(node->data.text);
     break;
 
+  case FunctionCallExpression:
+    if (node->data.call != NULL) {
+      for (uint32_t i = 0; i < node->data.call->arg_count; i++) {
+        free_expression(node->data.call->args[i]);
+      }
+      free(node->data.call->args);
+      free(node->data.call);
+    }
     break;
   }
 

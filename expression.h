@@ -13,6 +13,7 @@ typedef enum EExpressionKind {
   BoolLiteral,
   UnitLiteral,
   IdentifierExpression, // Identifikátor proměnné (např. 'a')
+  FunctionCallExpression,
 
   /* Unary operators */
   UnaryPos, // +

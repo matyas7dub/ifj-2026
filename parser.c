@@ -486,3 +486,161 @@ Program parse_program(Token *tokens, uint32_t token_count) {
       fns,
   };
 }
+
+// Vložit do parser.c nebo vhodného souboru s debug funkcemi
+
+void debug_print_program(Program *program);
+void debug_print_statements(Statement *stmt, int depth);
+
+static void print_indent(int depth) {
+  for (int i = 0; i < depth; i++) {
+    fprintf(stderr, "  ");
+  }
+}
+
+const char *statement_kind_str(StatementKind kind) {
+  switch (kind) {
+  case ExpressionStmt:
+    return "ExpressionStmt";
+  case DeclarationStmt:
+    return "DeclarationStmt";
+  case AssignmentStmt:
+    return "AssignmentStmt";
+  case ConditionalStmt:
+    return "ConditionalStmt";
+  case WhileStmt:
+    return "WhileStmt";
+  case ReturnStmt:
+    return "ReturnStmt";
+  }
+  return "Unknown";
+}
+
+const char *expr_type_str(ExpressionType t) {
+  switch (t) {
+  case IntExpr:
+    return "Int";
+  case DoubleExpr:
+    return "Double";
+  case StringExpr:
+    return "String";
+  case UnitExpr:
+    return "Unit";
+  case BooleanExpr:
+    return "Boolean";
+  case UnknownExpr:
+    return "Inferred/Unknown";
+  }
+  return "Unknown";
+}
+
+void debug_print_statements(Statement *stmt, int depth) {
+  while (stmt != NULL) {
+    print_indent(depth);
+    fprintf(stderr, "├── Statement [%s]\n", statement_kind_str(stmt->kind));
+
+    switch (stmt->kind) {
+    case ExpressionStmt:
+      if (stmt->value.expression) {
+        debug_print_ast(stmt->value.expression, depth + 2);
+      }
+      break;
+    case DeclarationStmt: {
+      Declaration *d = stmt->value.declaration;
+      print_indent(depth + 1);
+      fprintf(stderr, "│   ├── Var/Val: %s (Type: %s, Const: %s)\n",
+              d->symbol ? d->symbol : "?", expr_type_str(d->type),
+              d->constant ? "true" : "false");
+      if (d->value) {
+        print_indent(depth + 1);
+        fprintf(stderr, "│   └── Value:\n");
+        debug_print_ast(d->value, depth + 3);
+      }
+      break;
+    }
+    case AssignmentStmt: {
+      Assignment *a = stmt->value.assignment;
+      print_indent(depth + 1);
+      fprintf(stderr, "│   ├── Target: %s\n", a->symbol ? a->symbol : "?");
+      if (a->value) {
+        print_indent(depth + 1);
+        fprintf(stderr, "│   └── Assigned Expression:\n");
+        debug_print_ast(a->value, depth + 3);
+      }
+      break;
+    }
+    case ConditionalStmt: {
+      Conditional *c = stmt->value.conditional;
+      print_indent(depth + 1);
+      fprintf(stderr, "│   ├── IF Condition:\n");
+      if (c->condition)
+        debug_print_ast(c->condition, depth + 3);
+      print_indent(depth + 1);
+      fprintf(stderr, "│   ├── THEN Branch:\n");
+      debug_print_statements(c->true_branch, depth + 3);
+      print_indent(depth + 1);
+      fprintf(stderr, "│   └── ELSE Branch:\n");
+      debug_print_statements(c->false_branch, depth + 3);
+      break;
+    }
+    case WhileStmt: {
+      While *w = stmt->value.whileStmt;
+      print_indent(depth + 1);
+      fprintf(stderr, "│   ├── WHILE Condition:\n");
+      if (w->condition)
+        debug_print_ast(w->condition, depth + 3);
+      print_indent(depth + 1);
+      fprintf(stderr, "│   └── WHILE Body:\n");
+      debug_print_statements(w->body, depth + 3);
+      break;
+    }
+    case ReturnStmt: {
+      Return *r = stmt->value.returnStmt;
+      if (r && r->value) {
+        print_indent(depth + 1);
+        fprintf(stderr, "│   └── Return Value:\n");
+        debug_print_ast(r->value, depth + 3);
+      }
+      break;
+    }
+    }
+    stmt = stmt->next;
+  }
+}
+
+void debug_print_program(Program *program) {
+  if (!program) {
+    fprintf(stderr, "Program is NULL\n");
+    return;
+  }
+
+  fprintf(stderr, "\n========== ABSTRACT SYNTAX TREE (PROGRAM) ==========\n");
+  FnDef *fn = program->functions;
+  while (fn != NULL) {
+    fprintf(stderr, "Function: %s (Returns: %s)\n", fn->id ? fn->id : "?",
+            expr_type_str(fn->return_type));
+
+    // Parametry
+    FnParam *p = fn->params;
+    if (p) {
+      fprintf(stderr, "  Parameters:\n");
+      while (p) {
+        fprintf(stderr, "    - %s : %s\n", p->id ? p->id : "?",
+                expr_type_str(p->type));
+        p = p->next;
+      }
+    }
+
+    // Tělo funkce
+    fprintf(stderr, "  Body:\n");
+    if (fn->body) {
+      debug_print_statements(fn->body, 2);
+    } else {
+      fprintf(stderr, "    (empty)\n");
+    }
+
+    fprintf(stderr, "----------------------------------------------------\n");
+    fn = fn->next;
+  }
+  fprintf(stderr, "====================================================\n\n");
+}

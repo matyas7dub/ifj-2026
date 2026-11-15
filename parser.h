@@ -215,6 +215,8 @@ typedef struct SProgram {
 Program parse_program(Token *tokens, uint32_t token_count);
 Token *peek_token(void);
 Token *next_token(void);
+Token *peek_nth_token(uint32_t n);
 void unget_token(void);
+void debug_print_program(Program *program);
 
 #endif
