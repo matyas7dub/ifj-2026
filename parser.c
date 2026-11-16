@@ -181,6 +181,11 @@ void alloc_statement(Statement **stmt, void **inner, StatementKind kind) {
 }
 
 void free_statements(Statement *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  Statement *next = data->next;
   switch (data->kind) {
   case ExpressionStmt:
     free_expression(data->value.expression);
@@ -206,6 +211,7 @@ void free_statements(Statement *data) {
   }
 
   free(data);
+  free_statements(next);
 }
 
 Statement *parse_statements();

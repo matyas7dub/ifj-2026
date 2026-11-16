@@ -976,6 +976,7 @@ void free_expression(Expression *node) {
         free_expression(node->data.call->args[i]);
       }
       free(node->data.call->args);
+      free(node->data.call->fn);
       free(node->data.call);
     }
     break;
