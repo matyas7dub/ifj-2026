@@ -5,6 +5,9 @@ PY := .venv/bin/python
 all:
 	$(PY) -m pytest || true
 
+memcheck:
+	$(PY) -m pytest --memcheck
+
 format:
 	ruff format .
 
