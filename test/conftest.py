@@ -9,11 +9,26 @@ from pathlib import Path
 
 import pytest
 
+import helpers
+
 TEST_DIR = Path(__file__).resolve().parent
 ROOT = TEST_DIR.parent
 BUILD_DIR = TEST_DIR / "build"
 COMPILER_BINARY = BUILD_DIR / "ifj-compiler"
 CASE_DIR = TEST_DIR / "cases"
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--memcheck",
+        action="store_true",
+        default=False,
+        help="run test binaries under valgrind and fail on memory leaks",
+    )
+
+
+def pytest_configure(config):
+    helpers.set_memcheck(config.getoption("--memcheck"))
 
 
 @pytest.fixture(scope="session")

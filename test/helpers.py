@@ -8,6 +8,8 @@ Case file convention (both for drivers and end-to-end tests):
 """
 
 import difflib
+import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -15,6 +17,21 @@ import pytest
 
 TEST_DIR = Path(__file__).resolve().parent
 RUN_TIMEOUT = 15  # seconds
+MEMCHECK_TIMEOUT = 120  # valgrind is much slower than a native run
+
+MEMCHECK = False
+VALGRIND_LEAK_RECORD = re.compile(
+    r"^==\d+==\s+[\d,]+ bytes in [\d,]+ blocks? are "
+    r"(?:definitely|indirectly|possibly) lost\b"
+)
+
+
+def set_memcheck(enabled: bool) -> None:
+    """Enable/disable wrapping every run_program() invocation in valgrind."""
+    global MEMCHECK
+    if enabled and shutil.which("valgrind") is None:
+        raise pytest.UsageError("--memcheck requires valgrind to be installed")
+    MEMCHECK = enabled
 
 
 def load_cases(relative_dir: str):
@@ -79,22 +96,55 @@ def compare_outputs(
     assert run.returncode == expected_code, "wrong exit code after correct output"
 
 
+def wrap_command(binary: Path, args: tuple[str, ...]) -> list[str]:
+    command = [str(binary), *map(str, args)]
+    if not MEMCHECK:
+        return command
+
+    return [
+        "valgrind",
+        "--tool=memcheck",
+        "--leak-check=full",
+        "--show-leak-kinds=definite,indirect,possible",
+        "--track-origins=yes",
+        "--quiet",
+        *command,
+    ]
+
+
+def check_leaks(binary: Path, result: subprocess.CompletedProcess) -> None:
+    """Fail the current test if valgrind reported a leak."""
+    leaks = [
+        line for line in result.stderr.splitlines() if VALGRIND_LEAK_RECORD.match(line)
+    ]
+    if not leaks:
+        return
+
+    raise AssertionError(
+        f"valgrind detected memory leaks in {binary.name}\n\n{result.stderr}"
+    )
+
+
 def run_program(
     binary: Path, src: Path, args: tuple[str, ...] = ()
 ) -> subprocess.CompletedProcess:
     """Run a binary as a filter: case source on stdin, results on stdout/stderr.
 
     Extra command-line arguments (e.g. driver flags for mocking
-    dependencies) are passed through to the binary.
+    dependencies) are passed through to the binary. When --memcheck is
+    enabled, the binary is executed under valgrind and leaks fail the test.
     """
     result = subprocess.run(
-        [str(binary), *map(str, args)],
+        wrap_command(binary, args),
         input=src.read_text(encoding="utf-8"),
         capture_output=True,
         text=True,
-        timeout=RUN_TIMEOUT,
+        timeout=MEMCHECK_TIMEOUT if MEMCHECK else RUN_TIMEOUT,
         check=False,
     )
+    if MEMCHECK:
+        check_leaks(binary, result)
+
     assert result.returncode == 0 or result.stdout == "", (
         "Non-zero return codes mustn't write to stdout"
     )

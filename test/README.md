@@ -41,7 +41,12 @@ make -C .. drivers                      # build compiler + drivers
 python -m pytest              # everything
 python -m pytest tests/test_scanner.py -v
 python -m pytest -k unterm    # filter by case name
+python -m pytest --memcheck   # run binaries under valgrind, fail on leaks
 ```
+
+`--memcheck` requires valgrind and wraps every binary executed by
+`run_program()` in it. A test fails if valgrind reports any definitely,
+indirectly or possibly lost memory.
 
 ## Extending the test suite
 
