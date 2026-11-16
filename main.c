@@ -16,11 +16,11 @@ int main() {
   string_input(&input_string);
 
   Tokens tokens = get_tokens(&input_string);
+
   Program *program_tree = parse_program(tokens.arrayPtr, tokens.length);
+  free_tokens(&tokens);
 
   free_program(program_tree);
-  free_tokens(&tokens);
   string_free(&input_string);
-
   return 0;
 }

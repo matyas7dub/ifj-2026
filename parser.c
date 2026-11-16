@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <string.h>
 
 #include "error.h"
 #include "expression.h"
@@ -191,22 +192,29 @@ void free_statements(Statement *data) {
     free_expression(data->value.expression);
     break;
   case DeclarationStmt:
+    free(data->value.declaration->symbol);
     free_expression(data->value.declaration->value);
+    free(data->value.declaration);
     break;
   case AssignmentStmt:
+    free(data->value.assignment->symbol);
     free_expression(data->value.assignment->value);
+    free(data->value.assignment);
     break;
   case ConditionalStmt:
     free_expression(data->value.conditional->condition);
     free_statements(data->value.conditional->true_branch);
     free_statements(data->value.conditional->false_branch);
+    free(data->value.conditional);
     break;
   case WhileStmt:
     free_expression(data->value.whileStmt->condition);
     free_statements(data->value.whileStmt->body);
+    free(data->value.whileStmt);
     break;
   case ReturnStmt:
     free_expression(data->value.returnStmt->value);
+    free(data->value.returnStmt);
     break;
   }
 
@@ -229,7 +237,7 @@ Statement *parse_declaration() {
 
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = token->attribute;
+  char *id = strdup(token->attribute);
   ExpressionType type = parse_maybe_type();
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
@@ -247,7 +255,7 @@ Statement *parse_declaration() {
 Statement *parse_assignment() {
   Token *id_token = next_token();
   assert_token_type(id_token, TOKEN_IDENTIFIER);
-  char *id = id_token->attribute;
+  char *id = strdup(id_token->attribute);
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
 
@@ -366,6 +374,7 @@ void free_params(FnParam *data) {
   }
 
   FnParam *next = data->next;
+  free(data->id);
   free(data);
   free_params(next);
 }
@@ -397,7 +406,7 @@ FnParam *parse_params() {
     tail = param;
 
     assert_token_type(token, TOKEN_IDENTIFIER);
-    param->id = token->attribute;
+    param->id = strdup(token->attribute);
 
     token = next_token();
     assert_token_type(token, SYMBOL_DOUBLE_DOTS);
@@ -423,6 +432,7 @@ void free_fn_defs(FnDef *data) {
   }
 
   FnDef *next = data->next;
+  free(data->id);
   if (data->params != NULL) {
     free_params(data->params);
   }
@@ -444,7 +454,7 @@ FnDef *parse_fn_def() {
   assert_token_type(token, KEYWORD_DEF);
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = token->attribute;
+  char *id = strdup(token->attribute);
 
   FnParam *params = parse_params();
   ExpressionType return_type = parse_maybe_type();
