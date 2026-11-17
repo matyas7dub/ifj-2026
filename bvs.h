@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Štruktúra uzla pre AVL strom
 typedef struct bvs_node {
     void *value;
     char *key;

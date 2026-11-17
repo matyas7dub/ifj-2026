@@ -1,11 +1,12 @@
 /*
+* Binary Search Tree (BVS)
 * Projekt: IFJ26
 * Autor: xlapkam00
 */
 
 #include "bvs.h"
 
-// Funkcia co vracia vysku uzla 
+// Function to return the height of a node
 static int get_height(BVSNodePtr node) {
     if (node == NULL) {
         return 0;
@@ -13,7 +14,7 @@ static int get_height(BVSNodePtr node) {
     return node->height;
 }
 
-// Funkcia co vracia rozdiel vysky laveho a praveho podstromu uzla
+// Function to return the difference in height between left and right subtrees of a node
 static int get_height_diff(BVSNodePtr node) {
     if (node == NULL) {
         return 0;
@@ -25,7 +26,7 @@ static int bvs_max(int a, int b) {
     return (a > b) ? a : b;
 }
 
-// Funkcia na vytvorenie noveho uzla
+// Function to create a new node, with given key and value.
 static BVSNodePtr create_node(const char *key, void *value) {
     BVSNodePtr node = (BVSNodePtr)malloc(sizeof(struct bvs_node));
     if (node == NULL) {
@@ -39,13 +40,13 @@ static BVSNodePtr create_node(const char *key, void *value) {
     strcpy(node->key, key);
     
     node->value = value;
-    node->height = 1; // Novy uzol je pridany ako list, vyska listu = 1
+    node->height = 1; // New node is added as a leaf, height of a leaf == 1
     node->left = NULL;
     node->right = NULL;
     return node;
 }
 
-// Rotacia doprava
+// Right rotation
 static BVSNodePtr rotate_right(BVSNodePtr y) {
     BVSNodePtr x = y->left;
     BVSNodePtr temp = x->right;
@@ -59,7 +60,7 @@ static BVSNodePtr rotate_right(BVSNodePtr y) {
     return x;
 }
 
-// Lava rotacia
+// Left rotation
 static BVSNodePtr rotate_left(BVSNodePtr x) {
     BVSNodePtr y = x->right;
     BVSNodePtr temp = y->left;
@@ -72,7 +73,7 @@ static BVSNodePtr rotate_left(BVSNodePtr x) {
     return y;
 }
 
-// Inicializacia bvs stromu
+// Initialization of the BVS tree
 void bvs_init(BVSNodePtr *tree) {
     if (tree == NULL) {
         return;
@@ -80,7 +81,7 @@ void bvs_init(BVSNodePtr *tree) {
     *tree = NULL;
 }
 
-// Funkcia na vyhladanie presneho uzla podla daneho kluca. Ak sa uzol nenajde, vrati NULL.
+// Lookup function for a node by key. If the node is not found or the key == NULL, it returns NULL.
 BVSNodePtr bvs_search(BVSNodePtr tree, const char *key) {
     if (key == NULL) {
         return NULL;
@@ -104,7 +105,7 @@ BVSNodePtr bvs_search(BVSNodePtr tree, const char *key) {
     return NULL;
 }
 
-// Funkcia na vybalancovanie stromu. Podla height_diff vyberie typ rotacie.
+// Balancing function for the tree. it selects the type of rotation based on height_diff.
 void bvs_balance(BVSNodePtr *tree) {
     if (tree == NULL || *tree == NULL) {
         return;
@@ -141,9 +142,14 @@ void bvs_balance(BVSNodePtr *tree) {
     }
 }
 
-// Funkcia na vlozenie noveho uzla do stromu, ak uz uzol s danym klucom existuje, prepise sa jeho hodnota
-// Vola seba rekurzivne a potom aj bvs_balance na vybalancovanie stromu po vlozeni noveho uzla.
+// Function to insert a new node into the tree. If a node with the given key already exists, its value is overwritten.
+// It calls itself recursively and then also calls bvs_balance to balance the tree after inserting a new node.
 int bvs_insert(BVSNodePtr *tree, const char *key, void *value) {
+
+    if(key == NULL) {
+        return 0; 
+    }
+
     if (*tree == NULL) {
         *tree = create_node(key, value);
         if (*tree == NULL) {
@@ -172,7 +178,7 @@ int bvs_insert(BVSNodePtr *tree, const char *key, void *value) {
     return 1;
 }
 
-// Funkcia na uvolnenie pamate stromu
+// Function to dispose of the tree and free allocated memory. It calls itself recursively to free all nodes in the tree.
 void bvs_dispose(BVSNodePtr *tree) {
     if (tree == NULL || *tree == NULL) {
         return;
