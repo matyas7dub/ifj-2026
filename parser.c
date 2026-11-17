@@ -69,6 +69,21 @@ Token *next_token() {
   return token_ptr++;
 }
 
+bool token_breaks_line(Token *token) {
+  switch (line_cmp) {
+  case Greater:
+  case GreaterEqual:
+    // a later line is expected or already allowed
+    return false;
+
+  case Equal:
+  case Any:
+    return token->line != anchored_line;
+  }
+
+  return false;
+}
+
 void unget_token() {
   token_ptr--;
   tokens_remaining++;

@@ -219,6 +219,7 @@ Token *peek_token(void);
 Token *next_token(void);
 Token *peek_nth_token(uint32_t n);
 void unget_token(void);
+bool token_breaks_line(Token *token);
 void debug_print_program(Program *program);
 
 #endif

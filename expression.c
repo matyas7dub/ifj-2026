@@ -1,5 +1,5 @@
-#include "expression.h"
 #include "error.h"
+#include "expression.h"
 #include "parser.h"
 #include "scanner.h"
 #include <stdbool.h>
@@ -530,7 +530,6 @@ Expression *parse_expression(void) {
   }
 
   bool expect_operand = true;
-  uint32_t line = 0;
   bool previous_was_unary = false;
 
   /* Pushes the EOF sentinel onto the bottom of the stack as the initial symbol
@@ -549,52 +548,11 @@ Expression *parse_expression(void) {
       error_exit(INTERNAL_ERR);
     }
 
-    /* Line check */
-    if (line == 0) {
-      line = token->line;
-    }
-
-    if (token->line != line) {
-      StackItem *top_terminal = stack_top_terminal(stack);
-
-      if (top_terminal == NULL) {
-        stack_free(stack);
-        error_exit(SYNTAX_ERR);
-      }
-
-      int stack_index = stack_item_index(*top_terminal);
-
-      if (stack_index < 0 || stack_index >= PREC_TABLE_SIZE) {
-        stack_free(stack);
-        error_exit(SYNTAX_ERR);
-      }
-
-      char relation = prec_table[stack_index][PREC_EOF];
-
-      if (relation == '>') {
-        parse_reduce(stack);
-        continue;
-      }
-
-      if (stack->top == 1 && stack->items[0].type == STACK_TERMINAL &&
-          stack->items[0].token_type == TOKEN_EOF &&
-          stack->items[1].type == STACK_NONTERMINAL &&
-          stack->items[1].ast_node != NULL) {
-
-        Expression *result = stack->items[1].ast_node;
-        stack_free(stack);
-        return result;
-      }
-
-      stack_free(stack);
-      error_at(SYNTAX_ERR, token->line, token->column, "%s",
-               "Incomplete expression\n");
-    }
-
     int input_index = input_token_index(token, expect_operand);
+    bool breaks_line = token_breaks_line(token);
 
-    if (input_index == PREC_OPERAND && token->type == TOKEN_IDENTIFIER &&
-        peek_nth_token(1) != NULL &&
+    if (input_index == PREC_OPERAND && !breaks_line &&
+        token->type == TOKEN_IDENTIFIER && peek_nth_token(1) != NULL &&
         peek_nth_token(1)->type == SYMBOL_OPENING_ROUND_BRACKET) {
 
       Expression *call = parse_function_call();
@@ -615,9 +573,10 @@ Expression *parse_expression(void) {
     bool is_comma = token->type == SYMBOL_COMMA;
     bool is_closing_bracket = token->type == SYMBOL_CLOSING_ROUND_BRACKET;
 
-    bool is_expression_end =
-        input_index == PREC_EOF || token->type == KEYWORD_THEN ||
-        token->type == KEYWORD_DO || token->type == SYMBOL_SEMICOLON;
+    bool is_expression_end = input_index == PREC_EOF ||
+                             token->type == KEYWORD_THEN ||
+                             token->type == KEYWORD_DO ||
+                             token->type == SYMBOL_SEMICOLON || breaks_line;
 
     if (is_expression_end || is_comma ||
         (is_closing_bracket && stack->top == 1 &&
