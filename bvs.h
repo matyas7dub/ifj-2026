@@ -7,11 +7,11 @@
 #include <string.h>
 
 typedef struct bvs_node {
-    void *value;
-    char *key;
-    int height;
-    struct bvs_node *left;
-    struct bvs_node *right;
+  void *value;
+  char *key;
+  int height;
+  struct bvs_node *left;
+  struct bvs_node *right;
 } *BVSNodePtr;
 
 void bvs_init(BVSNodePtr *tree);
