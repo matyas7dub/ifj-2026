@@ -1,4 +1,5 @@
 #include "error.h"
+#include "expression.h"
 #include "parser.h"
 #include "symtable.h"
 
@@ -46,8 +47,356 @@ bool compare_types(ExpressionType strong, ExpressionType weak) {
   return strong == weak;
 }
 
-// TODO
-ExpressionType infer_expression_type(Expression *expr) { return UnknownExpr; }
+bool is_numeric(ExpressionType val) {
+  switch (val) {
+  case IntExpr:
+  case DoubleExpr:
+    return true;
+
+  case StringExpr:
+  case UnitExpr:
+  case BooleanExpr:
+  case UnknownExpr:
+    return false;
+  }
+
+  // unreachable
+  return false;
+}
+
+ExpressionType infer_expression_type(Expression *expr);
+
+ExpressionType infer_variable_type(Expression *expr) {
+  if (expr == NULL || expr->kind != IdentifierExpression ||
+      expr->data.text == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  Symbol *sym = get_symbol(expr->data.text, get_current_scope());
+  if (sym == NULL) {
+    fprintf(stderr, "Use of undeclared variable \"%s\"\n", expr->data.text);
+    error_exit(MISSING_ERR);
+  }
+
+  if (sym->data.var == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (sym->kind) {
+  case Variable:
+    return sym->data.var->type;
+  case Function:
+    fprintf(stderr, "Expected variable identifier, got function \"%s\"\n",
+            sym->id);
+    error_exit(TYPE_ERR);
+  }
+
+  // unreachable
+  return UnitExpr;
+}
+
+void analyze_args(FnParam *param, Expression **args, uint32_t arg_count) {
+  if (args == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  if (param != NULL && arg_count == 0) {
+    fprintf(stderr, "Function called with too few arguments\n");
+    error_exit(CARDINALITY_ERR);
+  } else if (param == NULL && arg_count != 0) {
+    fprintf(stderr, "Function called with too many arguments\n");
+    error_exit(CARDINALITY_ERR);
+  } else if (param == NULL || arg_count == 0) {
+    // called nullary function without arguments
+    return;
+  }
+
+  if (args[0] == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType arg_type = infer_expression_type(args[0]);
+  if (param->dec.type != arg_type) {
+    fprintf(stderr, "%s argument doesn't match the \"%s\" parameter\n",
+            stringify_type(arg_type), param->dec.symbol);
+    error_exit(TYPE_ERR);
+  }
+
+  analyze_args(param->next, args + 1, arg_count - 1);
+}
+
+ExpressionType analyze_function_call(Expression *expr) {
+  if (expr == NULL || expr->kind != FunctionCallExpression ||
+      expr->data.call == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  Symbol *sym = get_symbol(expr->data.call->fn, get_current_scope());
+  if (sym == NULL) {
+    fprintf(stderr, "Use of undeclared function \"%s\"\n", expr->data.call->fn);
+    error_exit(MISSING_ERR);
+  }
+
+  if (sym->data.fn == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (sym->kind) {
+  case Variable:
+    fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
+            sym->id);
+    error_exit(TYPE_ERR);
+  case Function:
+    break;
+  }
+
+  analyze_args(sym->data.fn->params, expr->data.call->args,
+               expr->data.call->arg_count);
+
+  return sym->data.fn->return_type;
+}
+
+char *stringify_operator(ExpressionKind kind) {
+  switch (kind) {
+  case UnaryPos:
+  case BinaryAdd:
+    return "+";
+  case UnaryNeg:
+    return "-";
+  case BinaryMul:
+    return "*";
+  case BinaryDiv:
+    return "/";
+  case BinarySub:
+    return "-";
+  case OpLt:
+    return "<";
+  case OpLte:
+    return "<=";
+  case OpGt:
+    return ">";
+  case OpGte:
+    return ">=";
+  case OpEq:
+    return "==";
+  case OpNeq:
+    return "!=";
+  case UnaryNot:
+    return "!";
+  case LogicalAnd:
+    return "&&";
+  case LogicalOr:
+    return "||";
+
+  // these are here to avoid crashing
+  case IntegerLiteral:
+  case DoubleLiteral:
+  case StringLiteral:
+  case BoolLiteral:
+  case UnitLiteral:
+    return "(literal)";
+  case IdentifierExpression:
+    return "(identifier)";
+  case FunctionCallExpression:
+    return "(function call)";
+  }
+
+  // unreachable
+  return "";
+}
+
+ExpressionType analyze_numeric_binary(Expression *expr) {
+  if (expr == NULL || expr->data.binary == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (expr->kind) {
+  case BinaryMul:
+  case BinaryDiv:
+  case BinarySub:
+    break;
+  default:
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType type_a = infer_expression_type(expr->data.binary->a);
+  ExpressionType type_b = infer_expression_type(expr->data.binary->b);
+
+  if (!is_numeric(type_a) || !is_numeric(type_b)) {
+    fprintf(stderr, "Operator `%s` only supports numeric operands\n",
+            stringify_operator(expr->kind));
+    error_exit(TYPE_ERR);
+  }
+
+  if (type_a == DoubleExpr || type_b == DoubleExpr) {
+    return DoubleExpr;
+  }
+
+  return IntExpr;
+}
+
+ExpressionType analyze_strnumeric_binary(Expression *expr) {
+  if (expr == NULL || expr->data.binary == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (expr->kind) {
+  case BinaryAdd:
+    break;
+  default:
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType type_a = infer_expression_type(expr->data.binary->a);
+  ExpressionType type_b = infer_expression_type(expr->data.binary->b);
+
+  if (type_a == StringExpr && type_b == StringExpr) {
+    return StringExpr;
+  }
+
+  if (!is_numeric(type_a) || !is_numeric(type_b)) {
+    fprintf(stderr,
+            "Operator `%s` only supports numeric operands and strings\n",
+            stringify_operator(expr->kind));
+    error_exit(TYPE_ERR);
+  }
+
+  if (type_a == DoubleExpr || type_b == DoubleExpr) {
+    return DoubleExpr;
+  }
+
+  return IntExpr;
+}
+
+ExpressionType analyze_comp_binary(Expression *expr) {
+  if (expr == NULL || expr->data.binary == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (expr->kind) {
+  case OpLt:
+  case OpLte:
+  case OpGt:
+  case OpGte:
+  case OpEq:
+  case OpNeq:
+    break;
+  default:
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType type_a = infer_expression_type(expr->data.binary->a);
+  ExpressionType type_b = infer_expression_type(expr->data.binary->b);
+
+  // lexical comparison between strings is also allowed
+  if (type_a == StringExpr && type_b == StringExpr) {
+    return BooleanExpr;
+  }
+
+  if (!is_numeric(type_a) || !is_numeric(type_b)) {
+    fprintf(stderr,
+            "Operator `%s` only supports numeric operands and strings\n",
+            stringify_operator(expr->kind));
+    error_exit(TYPE_ERR);
+  }
+
+  return BooleanExpr;
+}
+
+ExpressionType analyze_logic_binary(Expression *expr) {
+  if (expr == NULL || expr->data.binary) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  switch (expr->kind) {
+  case LogicalAnd:
+  case LogicalOr:
+    break;
+  default:
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType type_a = infer_expression_type(expr->data.binary->a);
+  ExpressionType type_b = infer_expression_type(expr->data.binary->b);
+
+  if (type_a != BooleanExpr || type_b != BooleanExpr) {
+    fprintf(stderr, "Operator `%s` only supports boolean operands\n",
+            stringify_operator(expr->kind));
+    error_exit(TYPE_ERR);
+  }
+
+  return BooleanExpr;
+}
+
+ExpressionType infer_expression_type(Expression *expr) {
+  if (expr == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  ExpressionType type = UnitExpr;
+
+  switch (expr->kind) {
+  case IntegerLiteral:
+    return IntExpr;
+  case DoubleLiteral:
+    return DoubleExpr;
+  case StringLiteral:
+    return StringExpr;
+  case BoolLiteral:
+    return BooleanExpr;
+  case UnitLiteral:
+    return UnitExpr;
+
+  case IdentifierExpression:
+    return infer_variable_type(expr);
+
+  case FunctionCallExpression:
+    return analyze_function_call(expr);
+
+  case UnaryPos:
+  case UnaryNeg:
+    type = infer_expression_type(expr->data.unary->operand);
+    if (!is_numeric(type)) {
+      fprintf(stderr, "No `%s` operator for type %s\n",
+              stringify_operator(expr->kind), stringify_type(type));
+      error_exit(TYPE_ERR);
+    }
+    return type;
+
+  case BinaryMul:
+  case BinaryDiv:
+  case BinarySub:
+    return analyze_numeric_binary(expr);
+
+  case BinaryAdd:
+    return analyze_strnumeric_binary(expr);
+
+  case OpLt:
+  case OpLte:
+  case OpGt:
+  case OpGte:
+  case OpEq:
+  case OpNeq:
+    return analyze_comp_binary(expr);
+
+  case UnaryNot:
+    type = infer_expression_type(expr->data.unary->operand);
+    if (type != BooleanExpr) {
+      fprintf(stderr,
+              "The `!` operator supports only boolean operands, not %s\n",
+              stringify_type(type));
+      error_exit(TYPE_ERR);
+    }
+    return BooleanExpr;
+
+  case LogicalAnd:
+  case LogicalOr:
+    return analyze_logic_binary(expr);
+  }
+
+  // unreachable
+  return UnitExpr;
+}
 
 void analyze_block(StatementBlock *block, ExpressionType expected_return,
                    FnParam *args);

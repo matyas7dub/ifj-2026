@@ -52,7 +52,7 @@ typedef struct SBinaryExpression {
 
 typedef struct SFnCall {
   char *fn;
-  Expression **args;
+  Expression **args; // TODO: FnArg linked list
   uint32_t arg_count;
 } FnCall;
 
