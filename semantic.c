@@ -90,6 +90,44 @@ bool implicitly_convert(ExpressionType strong, ExpressionType weak,
   return false;
 }
 
+// the print builtin needs to have its argument wrapped in toStr
+void builtin_arg_fix(char *builtin, FnArg **args) {
+  if (builtin == NULL || args == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  if (strcmp(builtin, "print") == 0) {
+    if (*args == NULL) {
+      // shouldn't happen
+      error_exit(CARDINALITY_ERR);
+    }
+
+    if ((*args)->type == StringExpr) {
+      return; // no need to wrap
+    }
+
+    Expression *conversion_expr = malloc(sizeof(Expression));
+    FnCall *conversion_call = malloc(sizeof(FnCall));
+    char *fn = strdup("toStr");
+    FnArg *conversion_arg = malloc(sizeof(FnArg));
+    if (conversion_expr == NULL || conversion_call == NULL || fn == NULL ||
+        conversion_arg == NULL) {
+      error_exit(INTERNAL_ERR);
+    }
+
+    conversion_call->fn = fn;
+    conversion_call->args = *args;
+    conversion_expr->data.call = conversion_call;
+    conversion_expr->kind = FunctionCallExpression;
+
+    conversion_arg->type = StringExpr;
+    conversion_arg->arg = conversion_expr;
+    conversion_arg->next = (*args)->next;
+    (*args)->next = NULL;
+    *args = conversion_arg;
+  }
+}
+
 bool is_numeric(ExpressionType val) {
   switch (val) {
   case IntExpr:
@@ -192,6 +230,9 @@ ExpressionType analyze_function_call(Expression *expr) {
     pop_scope();
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
+    if (fn != NULL) {
+      builtin_arg_fix(fn->id, &expr->data.call->args);
+    }
   }
 
   if (fn == NULL) {
