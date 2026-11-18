@@ -1,25 +1,47 @@
-#include <scanner.h>
+// Autor: xhankod00
 #include <stdio.h>
 
-int main(int argc, char *argv[]) {
-  FILE *file = stdin;
+#include "input.h"
+#include "ir.h"
+#include "ir_generator.h"
+#include "parser.h"
+#include "scanner.h"
+#include "semantic.h"
+#include "symtable.h"
 
-  // Skontrolujeme ci nam clovek zadal subor ako argument
-  if (argc > 1) {
-    file = fopen(argv[1], "r");
-    if (file == NULL) {
-      printf("Chyba: Nepodarilo sa otvorit subor %s\n", argv[1]);
-      return 1;
-    }
-  } else {
-    printf("Pouzi to prosim takto: %s <nazov_suboru>\n", argv[0]);
+int main() {
+  int c = getc(stdin);
+  if (c == EOF) {
+    fprintf(stderr, "Nebol dany program na analyzu.\n");
     return 1;
   }
+  ungetc(c, stdin);
 
-  // Na konci nezabudneme zatvorit subor
-  if (file != stdin) {
-    fclose(file);
+  input_string = string_malloc();
+  string_input(&input_string);
+
+  Tokens tokens = get_tokens(&input_string);
+
+  Program *program_tree = parse_program(tokens.arrayPtr, tokens.length);
+  free_tokens(&tokens);
+
+  analyze_program(program_tree);
+
+  IRProgram *ir = ir_create();
+  if (ir == NULL) {
+    fprintf(stderr, "Nepodarilo se vytvorit IR.\n");
+    return 99;
   }
 
+  if (!ir_generate_program(ir, program_tree)) {
+    fprintf(stderr, "IR generation failed.\n");
+    ir_free(ir);
+    return 99;
+  }
+
+  ir_free(ir);
+  free_symtable();
+  free_program(program_tree);
+  string_free(&input_string);
   return 0;
 }
