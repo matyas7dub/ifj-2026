@@ -55,11 +55,39 @@ bool compare_types(ExpressionType strong, ExpressionType weak) {
     return true;
   }
 
-  if (weak == IntExpr && strong == DoubleExpr) {
+  return strong == weak;
+}
+
+// the only allowed implicit conversion is Int->Double
+bool implicitly_convert(ExpressionType strong, ExpressionType weak,
+                        Expression **convertable) {
+  if (strong == DoubleExpr && weak == IntExpr) {
+    if (convertable == NULL || *convertable == NULL) {
+      error_exit(ASSERTION_ERR);
+    }
+
+    Expression *conversion_expr = malloc(sizeof(Expression));
+    FnCall *conversion_call = malloc(sizeof(FnCall));
+    char *fn = strdup("$toDouble");
+    FnArg *conversion_arg = malloc(sizeof(FnArg));
+    if (conversion_expr == NULL || conversion_call == NULL || fn == NULL ||
+        conversion_arg == NULL) {
+      error_exit(INTERNAL_ERR);
+    }
+
+    conversion_arg->type = weak;
+    conversion_arg->arg = *convertable;
+    conversion_arg->next = NULL;
+    conversion_call->fn = fn;
+    conversion_call->args = conversion_arg;
+    conversion_expr->data.call = conversion_call;
+    conversion_expr->kind = FunctionCallExpression;
+    *convertable = conversion_expr;
+
     return true;
   }
 
-  return strong == weak;
+  return false;
 }
 
 bool is_numeric(ExpressionType val) {
@@ -123,7 +151,8 @@ void analyze_args(char *fn, FnParam *params, FnArg *args) {
   }
 
   ExpressionType arg_type = infer_expression_type(args->arg);
-  if (params->dec.type != arg_type) {
+  if (!compare_types(params->dec.type, arg_type) &&
+      !implicitly_convert(params->dec.type, arg_type, &args->arg)) {
     fprintf(stderr, "%s argument doesn't match the \"%s\" parameter of %s\n",
             stringify_type(arg_type), params->dec.symbol, fn);
     error_exit(TYPE_ERR);
@@ -247,11 +276,15 @@ ExpressionType analyze_numeric_binary(Expression *expr) {
     error_exit(TYPE_ERR);
   }
 
-  if (type_a == DoubleExpr || type_b == DoubleExpr) {
+  if (type_a == DoubleExpr && type_b == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->b);
+    return DoubleExpr;
+  } else if (type_b == DoubleExpr && type_a == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->a);
     return DoubleExpr;
   }
-
-  return IntExpr;
+  // types must match
+  return type_a;
 }
 
 ExpressionType analyze_strnumeric_binary(Expression *expr) {
@@ -280,11 +313,15 @@ ExpressionType analyze_strnumeric_binary(Expression *expr) {
     error_exit(TYPE_ERR);
   }
 
-  if (type_a == DoubleExpr || type_b == DoubleExpr) {
+  if (type_a == DoubleExpr && type_b == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->b);
+    return DoubleExpr;
+  } else if (type_b == DoubleExpr && type_a == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->a);
     return DoubleExpr;
   }
-
-  return IntExpr;
+  // types must match
+  return type_a;
 }
 
 ExpressionType analyze_comp_binary(Expression *expr) {
@@ -440,16 +477,25 @@ ExpressionType analyze_statements(Statement *statement,
 
       // checking because there might have been an ealy return the function
       // definition doesn't know about
-      if (compare_types(expected_return, type)) {
-        return type;
-      } else {
-        error_exit(TYPE_ERR);
+      if (!compare_types(expected_return, type)) {
+        if (implicitly_convert(expected_return, type,
+                               &statement->value.expression)) {
+          type = expected_return;
+        } else {
+          error_exit(TYPE_ERR);
+        }
       }
+      return type;
     }
   case DeclarationStmt:
     type = infer_expression_type(statement->value.declaration->value);
     if (!compare_types(statement->value.declaration->type, type)) {
-      error_exit(TYPE_ERR);
+      if (implicitly_convert(statement->value.declaration->type, type,
+                             &statement->value.declaration->value)) {
+        type = statement->value.declaration->type;
+      } else {
+        error_exit(TYPE_ERR);
+      }
     }
     statement->value.declaration->type = type;
 
@@ -474,7 +520,9 @@ ExpressionType analyze_statements(Statement *statement,
     if (symbol_buffer->kind != Variable || symbol_buffer->data.var->constant) {
       error_exit(ASSIGN_ERR);
     }
-    if (!compare_types(symbol_buffer->data.var->type, type)) {
+    if (!compare_types(symbol_buffer->data.var->type, type) &&
+        !implicitly_convert(symbol_buffer->data.var->type, type,
+                            &statement->value.assignment->value)) {
       error_exit(TYPE_ERR);
     }
     if (next != NULL) {
@@ -522,7 +570,12 @@ ExpressionType analyze_statements(Statement *statement,
     if (expected_return == UnknownExpr) {
       expected_return = type;
     } else if (!compare_types(expected_return, type)) {
-      error_exit(TYPE_ERR);
+      if (implicitly_convert(expected_return, type,
+                             &statement->value.returnStmt->value)) {
+        type = expected_return;
+      } else {
+        error_exit(TYPE_ERR);
+      }
     }
 
     if (next != NULL) {
