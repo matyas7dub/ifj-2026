@@ -319,7 +319,7 @@ ExpressionType analyze_comp_binary(Expression *expr) {
 }
 
 ExpressionType analyze_logic_binary(Expression *expr) {
-  if (expr == NULL || expr->data.binary) {
+  if (expr == NULL || expr->data.binary == NULL) {
     error_exit(ASSERTION_ERR);
   }
 
