@@ -7,100 +7,97 @@
 
 /* Druhy instrukcí IR */
 typedef enum {
-    IR_NOP,
+  IR_NOP,
 
-    /* Assign */
-    IR_MOVE,
+  /* Assign */
+  IR_MOVE,
 
-    /* Aritmetic operations */
-    IR_ADD,
-    IR_SUB,
-    IR_MUL,
-    IR_DIV,
+  /* Aritmetic operations */
+  IR_ADD,
+  IR_SUB,
+  IR_MUL,
+  IR_DIV,
 
-    /* Compare operations */
-    IR_LT,
-    IR_LTE,
-    IR_GT,
-    IR_GTE,
-    IR_EQ,
-    IR_NEQ,
+  /* Compare operations */
+  IR_LT,
+  IR_LTE,
+  IR_GT,
+  IR_GTE,
+  IR_EQ,
+  IR_NEQ,
 
-    /* Logic operations */
-    IR_AND,
-    IR_OR,
-    IR_NOT,
-    IR_NEG,
+  /* Logic operations */
+  IR_AND,
+  IR_OR,
+  IR_NOT,
+  IR_NEG,
 
-    /* Jump instructions */
-    IR_LABEL,
-    IR_JUMP,
-    IR_JUMP_IF,
+  /* Jump instructions */
+  IR_LABEL,
+  IR_JUMP,
+  IR_JUMP_IF,
 
-    /* Variables */
-    IR_DECLARE,
+  /* Variables */
+  IR_DECLARE,
 
-    /* Functions */
-    IR_FUNCTION,
-    IR_FUNCTION_END,
-    IR_PARAM,
-    IR_ARG,       // nový opcode
-    IR_CALL,
-    IR_RETURN,
+  /* Functions */
+  IR_FUNCTION,
+  IR_FUNCTION_END,
+  IR_PARAM,
+  IR_ARG, // nový opcode
+  IR_CALL,
+  IR_RETURN,
 } IROpcode;
 
 /* Operand types */
 typedef enum {
-    IR_OPERAND_NONE,
-    IR_OPERAND_TEMP,
-    IR_OPERAND_VARIABLE,
+  IR_OPERAND_NONE,
+  IR_OPERAND_TEMP,
+  IR_OPERAND_VARIABLE,
 
-    IR_OPERAND_INT,
-    IR_OPERAND_FLOAT,
-    IR_OPERAND_STRING,
-    IR_OPERAND_BOOL,
-    IR_OPERAND_NIL,
+  IR_OPERAND_INT,
+  IR_OPERAND_FLOAT,
+  IR_OPERAND_STRING,
+  IR_OPERAND_BOOL,
 
-    IR_OPERAND_UNIT,
-    IR_OPERAND_FUNCTION,
-
-    IR_OPERAND_LABEL
+  IR_OPERAND_UNIT,
+  IR_OPERAND_FUNCTION,
+  IR_OPERAND_LABEL
 } IROperandKind;
 
-
 typedef struct {
-    IROperandKind kind;
+  IROperandKind kind;
 
-    union {
-        uint32_t temp_id;
-        char *name;
-        int64_t int_value;
-        double float_value;
-        char *string_value;
-        bool bool_value;
-        uint32_t label_id;
-        char *function_name;
-    } value;
+  union {
+    uint32_t temp_id;
+    char *name;
+    int64_t int_value;
+    double float_value;
+    char *string_value;
+    bool bool_value;
+    uint32_t label_id;
+    char *function_name;
+  } value;
 } IROperand;
 
 /* IR Instruction */
 typedef struct {
-    IROpcode opcode;
+  IROpcode opcode;
 
-    IROperand result;
-    IROperand arg1;
-    IROperand arg2;
+  IROperand result;
+  IROperand arg1;
+  IROperand arg2;
 } IRInstruction;
 
 /* IR Program -> instruction array */
 typedef struct {
-    IRInstruction *instructions;
+  IRInstruction *instructions;
 
-    uint32_t count;
-    uint32_t capacity;
+  uint32_t count;
+  uint32_t capacity;
 
-    uint32_t next_temp;
-    uint32_t next_label;
+  uint32_t next_temp;
+  uint32_t next_label;
 } IRProgram;
 
 /* Create and free */
@@ -119,7 +116,6 @@ IROperand ir_operand_int(int64_t value);
 IROperand ir_operand_float(double value);
 IROperand ir_operand_string(const char *value);
 IROperand ir_operand_bool(bool value);
-IROperand ir_operand_nil(void);
 IROperand ir_operand_label(uint32_t id);
 IROperand ir_operand_unit(void);
 

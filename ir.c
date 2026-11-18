@@ -90,8 +90,8 @@ static bool ir_realloc(IRProgram *program) {
   uint32_t new_capacity =
       program->capacity == 0 ? IR_INITIAL_CAPACITY : program->capacity * 2;
 
-  if (new_capacity < program->capacity ||
-      (size_t)new_capacity > SIZE_MAX / sizeof(IRInstruction)) {
+  if (new_capacity == 0 ||
+      (uint64_t)new_capacity * sizeof(IRInstruction) > SIZE_MAX) {
     return false;
   }
 
@@ -194,8 +194,6 @@ IROperand ir_operand_string(const char *value) {
 IROperand ir_operand_bool(bool value) {
   return (IROperand){.kind = IR_OPERAND_BOOL, .value.bool_value = value};
 }
-
-IROperand ir_operand_nil(void) { return (IROperand){.kind = IR_OPERAND_NIL}; }
 
 IROperand ir_operand_label(uint32_t id) {
   return (IROperand){.kind = IR_OPERAND_LABEL, .value.label_id = id};
@@ -383,10 +381,6 @@ static void ir_print_operand(const IROperand *operand) {
 
   case IR_OPERAND_BOOL:
     printf("%s", operand->value.bool_value ? "true" : "false");
-    break;
-
-  case IR_OPERAND_NIL:
-    printf("nil");
     break;
 
   case IR_OPERAND_UNIT:
