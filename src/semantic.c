@@ -119,6 +119,76 @@ bool implicitly_convert(ExpressionType strong, ExpressionType weak,
   return false;
 }
 
+/*
+ * renames builtins to their generated names
+ *
+ * WARNING the `**builtin` pointer *cannot* point to the `id` field in the
+ * static builtin allocation
+ */
+void overload_builtin(char **builtin, FnArg **args) {
+  if (builtin == NULL || args == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  char *new_name;
+  if (strcmp(*builtin, "print") == 0) {
+    if (*args == NULL) {
+      // shouldn't happen
+      error_exit(ARITY_ERR);
+    }
+
+    switch ((*args)->type) {
+    case IntExpr:
+      new_name = strdup("$printInt");
+      break;
+    case DoubleExpr:
+      new_name = strdup("$printDouble");
+      break;
+    case StringExpr:
+      new_name = strdup("$printString");
+      break;
+    case UnitExpr:
+      new_name = strdup("$printUnit");
+      break;
+    case BooleanExpr:
+      new_name = strdup("$printBoolean");
+      break;
+    case UnknownExpr:
+      error_exit(ASSERTION_ERR);
+    }
+
+    free(*builtin);
+    *builtin = new_name;
+  } else if (strcmp(*builtin, "toStr") == 0) {
+    if (*args == NULL) {
+      error_exit(ARITY_ERR);
+    }
+
+    switch ((*args)->type) {
+    case IntExpr:
+      new_name = strdup("$toStrInt");
+      break;
+    case DoubleExpr:
+      new_name = strdup("$toStrDouble");
+      break;
+    case StringExpr:
+      new_name = strdup("$toStrString");
+      break;
+    case UnitExpr:
+      new_name = strdup("$toStrUnit");
+      break;
+    case BooleanExpr:
+      new_name = strdup("$toStrBoolean");
+      break;
+    case UnknownExpr:
+      error_exit(ASSERTION_ERR);
+    }
+
+    free(*builtin);
+    *builtin = new_name;
+  }
+}
+
 bool is_numeric(ExpressionType val) {
   switch (val) {
   case IntExpr:
@@ -226,6 +296,9 @@ ExpressionType analyze_function_call(Expression *expr) {
     pop_scope();
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
+    if (fn != NULL) {
+      overload_builtin(&expr->data.call->fn, &expr->data.call->args);
+    }
   }
 
   if (fn == NULL) {
