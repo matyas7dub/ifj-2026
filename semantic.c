@@ -1,7 +1,11 @@
+#include "bvs.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
 #include "symtable.h"
+
+// prevents infinite recursion
+static BVSNodePtr analyzed_functions;
 
 typedef struct SScopeStack {
   uint32_t id;
@@ -117,6 +121,8 @@ void analyze_args(char *fn, FnParam *params, FnArg *args) {
   analyze_args(fn, params->next, args->next);
 }
 
+void analyze_function(FnDef *fn);
+
 ExpressionType analyze_function_call(Expression *expr) {
   if (expr == NULL || expr->kind != FunctionCallExpression ||
       expr->data.call == NULL) {
@@ -135,6 +141,9 @@ ExpressionType analyze_function_call(Expression *expr) {
       break;
     }
     fn = sym->data.fn;
+
+    // analyze only user functions, since builtins lack a body
+    analyze_function(fn);
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
   }
@@ -557,7 +566,7 @@ void analyze_block(StatementBlock *block, ExpressionType expected_return,
   pop_scope();
 }
 
-void analyze_functions(FnDef *fn) {
+void insert_functions(FnDef *fn) {
   if (fn == NULL) {
     return;
   }
@@ -571,15 +580,36 @@ void analyze_functions(FnDef *fn) {
   sym->data.fn = fn;
   if (fn->is_main) {
     insert_main(sym);
-    if (fn->params != NULL) {
-      fprintf(
-          stderr,
-          "%s cannot have any parameters, because it is annotated as `@main`\n",
-          fn->id);
-      error_exit(CARDINALITY_ERR);
-    }
   } else {
     insert_symbol(sym, get_current_scope());
+  }
+
+  insert_functions(fn->next);
+}
+
+void analyze_function(FnDef *fn) {
+  if (fn == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  if (bvs_search(analyzed_functions, fn->id) != NULL) {
+    if (fn->return_type == UnknownExpr) {
+      fprintf(stderr,
+              "Function %s recurses, so it must have an annotated type\n",
+              fn->id);
+      error_exit(SEMANTIC_ERR);
+    }
+    return;
+  } else {
+    bvs_insert(&analyzed_functions, fn->id, fn);
+  }
+
+  if (fn->is_main && fn->params != NULL) {
+    fprintf(
+        stderr,
+        "%s cannot have any parameters, because it is annotated as `@main`\n",
+        fn->id);
+    error_exit(CARDINALITY_ERR);
   }
 
   analyze_block(fn->body, fn->return_type, fn->params);
@@ -592,8 +622,13 @@ void analyze_functions(FnDef *fn) {
             stringify_type(fn->return_type));
     error_exit(TYPE_ERR);
   }
+}
 
-  analyze_functions(fn->next);
+void analyze_functions(FnDef *fn) {
+  while (fn != NULL) {
+    analyze_function(fn);
+    fn = fn->next;
+  }
 }
 
 void analyze_program(Program *program) {
@@ -602,9 +637,15 @@ void analyze_program(Program *program) {
   }
 
   init_symtable();
+  bvs_init(&analyzed_functions);
+  // doesn't analyze, to allow out of order type inference
+  insert_functions(program->functions);
+
   analyze_functions(program->functions);
 
   if (get_main() == NULL) {
     error_exit(MISSING_ERR);
   }
+
+  bvs_dispose(&analyzed_functions);
 }
