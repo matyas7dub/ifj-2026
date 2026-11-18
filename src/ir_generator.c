@@ -227,7 +227,7 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
 
     return false;
 
-  /* Null literal */
+  /* Unit literal */
   case UnitLiteral:
     *out = ir_operand_unit();
     return true;
@@ -259,7 +259,12 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
       return true;
     }
 
-    result = ir_operand_temp(ir_new_temp(ir));
+    uint32_t temp_id = ir_new_temp(ir);
+    if (temp_id == UINT32_MAX) {
+      return false;
+    }
+
+    result = ir_operand_temp(temp_id);
 
     IROpcode opcode = expression->kind == UnaryNeg ? IR_NEG : IR_NOT;
 
@@ -302,7 +307,12 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
       return false;
     }
 
-    result = ir_operand_temp(ir_new_temp(ir));
+    uint32_t temp_id = ir_new_temp(ir);
+    if (temp_id == UINT32_MAX) {
+      return false;
+    }
+
+    result = ir_operand_temp(temp_id);
 
     if (!emit_instruction(ir, opcode, result, left, right)) {
       return false;
@@ -627,6 +637,11 @@ bool ir_generate_function(IRProgram *ir, FnDef *function) {
                           ir_operand_none())) {
       return false;
     }
+  }
+
+  if (!emit_instruction(ir, IR_FUNCTION_END, ir_operand_none(),
+                        ir_operand_none(), ir_operand_none())) {
+    return false;
   }
 
   return true;
