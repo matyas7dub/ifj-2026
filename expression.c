@@ -251,12 +251,14 @@ void debug_print_ast(Expression *node, int depth) {
       fprintf(stderr, "Function: %s\n",
               node->data.call->fn != NULL ? node->data.call->fn : "(null)");
 
-      for (uint32_t i = 0; i < node->data.call->arg_count; i++) {
+      uint32_t i = 0;
+      for (FnArg *arg = node->data.call->args; arg != NULL; arg = arg->next) {
         for (int j = 0; j < depth + 1; j++)
           fprintf(stderr, "  ");
 
         fprintf(stderr, "Argument %u:\n", i + 1);
-        debug_print_ast(node->data.call->args[i], depth + 2);
+        debug_print_ast(arg->arg, depth + 2);
+        i++;
       }
     }
     break;
@@ -477,18 +479,22 @@ static Expression *parse_function_call(void) {
     return node;
   }
 
+  FnArg *arg_tail = NULL;
   while (true) {
-    Expression *arg = parse_expression();
-
-    Expression **new_args =
-        realloc(call->args, sizeof(Expression *) * (call->arg_count + 1));
-
-    if (new_args == NULL) {
+    FnArg *arg = malloc(sizeof(FnArg));
+    if (arg == NULL) {
       error_exit(INTERNAL_ERR);
     }
+    arg->arg = parse_expression();
+    arg->next = NULL;
 
-    call->args = new_args;
-    call->args[call->arg_count++] = arg;
+    if (arg_tail != NULL) {
+      arg_tail->next = arg;
+      arg_tail = arg;
+    } else {
+      call->args = arg;
+      arg_tail = arg;
+    }
 
     token = peek_token();
 
@@ -880,6 +886,17 @@ Expression *parse_expression_maybe(void) {
   return parse_expression();
 }
 
+void free_args(FnArg *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  FnArg *next = data->next;
+  free_expression(data->arg);
+  free(data);
+  free_args(next);
+}
+
 /* Recursively Deallocates expression memory */
 void free_expression(Expression *node) {
   if (node == NULL) {
@@ -931,10 +948,7 @@ void free_expression(Expression *node) {
 
   case FunctionCallExpression:
     if (node->data.call != NULL) {
-      for (uint32_t i = 0; i < node->data.call->arg_count; i++) {
-        free_expression(node->data.call->args[i]);
-      }
-      free(node->data.call->args);
+      free_args(node->data.call->args);
       free(node->data.call->fn);
       free(node->data.call);
     }

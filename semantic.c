@@ -95,34 +95,26 @@ ExpressionType infer_variable_type(Expression *expr) {
   return UnitExpr;
 }
 
-void analyze_args(FnParam *param, Expression **args, uint32_t arg_count) {
-  if (args == NULL) {
-    error_exit(ASSERTION_ERR);
-  }
-
-  if (param != NULL && arg_count == 0) {
-    fprintf(stderr, "Function called with too few arguments\n");
+void analyze_args(char *fn, FnParam *params, FnArg *args) {
+  if (params != NULL && args == NULL) {
+    fprintf(stderr, "Function %s called with too few arguments\n", fn);
     error_exit(CARDINALITY_ERR);
-  } else if (param == NULL && arg_count != 0) {
-    fprintf(stderr, "Function called with too many arguments\n");
+  } else if (params == NULL && args != NULL) {
+    fprintf(stderr, "Function %s called with too many arguments\n", fn);
     error_exit(CARDINALITY_ERR);
-  } else if (param == NULL || arg_count == 0) {
+  } else if (params == NULL || args == NULL) {
     // called nullary function without arguments
     return;
   }
 
-  if (args[0] == NULL) {
-    error_exit(ASSERTION_ERR);
-  }
-
-  ExpressionType arg_type = infer_expression_type(args[0]);
-  if (param->dec.type != arg_type) {
-    fprintf(stderr, "%s argument doesn't match the \"%s\" parameter\n",
-            stringify_type(arg_type), param->dec.symbol);
+  ExpressionType arg_type = infer_expression_type(args->arg);
+  if (params->dec.type != arg_type) {
+    fprintf(stderr, "%s argument doesn't match the \"%s\" parameter of %s\n",
+            stringify_type(arg_type), params->dec.symbol, fn);
     error_exit(TYPE_ERR);
   }
 
-  analyze_args(param->next, args + 1, arg_count - 1);
+  analyze_args(fn, params->next, args->next);
 }
 
 ExpressionType analyze_function_call(Expression *expr) {
@@ -131,29 +123,30 @@ ExpressionType analyze_function_call(Expression *expr) {
     error_exit(ASSERTION_ERR);
   }
 
+  FnDef *fn = NULL;
   Symbol *sym = get_symbol(expr->data.call->fn, get_current_scope());
-  if (sym == NULL) {
+  if (sym != NULL) {
+    switch (sym->kind) {
+    case Variable:
+      fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
+              sym->id);
+      error_exit(TYPE_ERR);
+    case Function:
+      break;
+    }
+    fn = sym->data.fn;
+  } else {
+    fn = get_builtin(expr->data.call->fn, expr->data.call->args);
+  }
+
+  if (fn == NULL) {
     fprintf(stderr, "Use of undeclared function \"%s\"\n", expr->data.call->fn);
     error_exit(MISSING_ERR);
   }
 
-  if (sym->data.fn == NULL) {
-    error_exit(ASSERTION_ERR);
-  }
+  analyze_args(fn->id, fn->params, expr->data.call->args);
 
-  switch (sym->kind) {
-  case Variable:
-    fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
-            sym->id);
-    error_exit(TYPE_ERR);
-  case Function:
-    break;
-  }
-
-  analyze_args(sym->data.fn->params, expr->data.call->args,
-               expr->data.call->arg_count);
-
-  return sym->data.fn->return_type;
+  return fn->return_type;
 }
 
 char *stringify_operator(ExpressionKind kind) {

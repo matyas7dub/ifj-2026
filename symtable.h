@@ -2,9 +2,7 @@
 #define SYMTABLE_H
 
 #include "bvs.h"
-// including this only for the types
-// at some point I would like to make a header files with just those, so that
-// the dependency graph is closer to a tree
+#include "expression.h"
 #include "parser.h"
 
 #include <stdbool.h>
@@ -36,6 +34,12 @@ void init_symtable();
 
 Symbol *get_symbol(char *id, uint32_t scope_id);
 void insert_symbol(Symbol *symbol, uint32_t scope_id);
+/*
+ * gets the relevant builtin function
+ * Any types are infered from `call`
+ * `NULL` in `args` will return the first builtin with a matching name
+ */
+FnDef *get_builtin(char *symbol, FnArg *args);
 
 // insert the main function
 void insert_main(Symbol *symbol);

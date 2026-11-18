@@ -1,6 +1,124 @@
 #include "bvs.h"
 #include "error.h"
+#include "expression.h"
+#include "parser.h"
 #include "symtable.h"
+#include <string.h>
+
+#define SYMTABLE_INIT_CAP 8
+
+#define static_param(name, sym, var_type, next_ptr)                            \
+  static FnParam name = {                                                      \
+      .next = next_ptr,                                                        \
+      .dec =                                                                   \
+          {                                                                    \
+              .constant = true,                                                \
+              .symbol = sym,                                                   \
+              .type = var_type,                                                \
+          },                                                                   \
+  }
+
+// `print`'s argument is wrapped in `toStr`'
+static_param(printParam, "value", StringExpr, NULL);
+static FnDef printBuiltin = {
+    .id = "print",
+    .return_type = UnitExpr,
+    .params = &printParam,
+};
+static FnDef readLineBuiltin = {
+    .id = "readLine",
+    .return_type = StringExpr,
+};
+static FnDef readIntBuiltin = {
+    .id = "readInt",
+    .return_type = IntExpr,
+};
+static FnDef readDoubleBuiltin = {
+    .id = "readDouble",
+    .return_type = DoubleExpr,
+};
+static_param(toStrIntParam, "value", IntExpr, NULL);
+static FnDef toStrIntBuiltin = {
+    .id = "toStr",
+    .return_type = StringExpr,
+    .params = &toStrIntParam,
+};
+static_param(toStrDoubleParam, "value", DoubleExpr, NULL);
+static FnDef toStrDoubleBuiltin = {
+    .id = "toStr",
+    .return_type = StringExpr,
+    .params = &toStrDoubleParam,
+};
+// "useless" but simplifies Any handling
+static_param(toStrStringParam, "value", StringExpr, NULL);
+static FnDef toStrStringBuiltin = {
+    .id = "toStr",
+    .return_type = StringExpr,
+    .params = &toStrStringParam,
+};
+static_param(toStrUnitParam, "value", UnitExpr, NULL);
+static FnDef toStrUnitBuiltin = {
+    .id = "toStr",
+    .return_type = StringExpr,
+    .params = &toStrUnitParam,
+};
+static_param(toStrBooleanParam, "value", BooleanExpr, NULL);
+static FnDef toStrBooleanBuiltin = {
+    .id = "toStr",
+    .return_type = StringExpr,
+    .params = &toStrBooleanParam,
+};
+static_param(toIntParam, "value", DoubleExpr, NULL);
+static FnDef toIntBuiltin = {
+    .id = "toInt",
+    .return_type = IntExpr,
+    .params = &toIntParam,
+};
+static_param(toDoubleParam, "value", IntExpr, NULL);
+static FnDef toDoubleBuiltin = {
+    .id = "$toDouble",
+    .return_type = DoubleExpr,
+    .params = &toDoubleParam,
+};
+static_param(strLengthParam, "value", StringExpr, NULL);
+static FnDef strLengthBuiltin = {
+    .id = "strLength",
+    .return_type = IntExpr,
+    .params = &strLengthParam,
+};
+static_param(subStrEndParam, "end", IntExpr, NULL);
+static_param(subStrStartParam, "start", IntExpr, &subStrEndParam);
+static_param(subStrValueParam, "value", StringExpr, &subStrStartParam);
+static FnDef subStrBuiltin = {
+    .id = "subStr",
+    .return_type = StringExpr,
+    .params = &subStrValueParam,
+};
+static_param(ordIndexParam, "index", IntExpr, NULL);
+static_param(ordValueParam, "value", StringExpr, &ordIndexParam);
+static FnDef ordBuiltin = {
+    .id = "ord",
+    .return_type = IntExpr,
+    .params = &ordValueParam,
+};
+static_param(chrParam, "code", IntExpr, NULL);
+static FnDef chrBuiltin = {
+    .id = "chr",
+    .return_type = StringExpr,
+    .params = &chrParam,
+};
+
+// "print",        "readLine",   "readInt",       "readDouble", "$toStrInt",
+// "$toStrDouble", "$toStrUnit", "$toStrBoolean", "toInt",      "strLength",
+// "subStr",       "ord",        "chr",
+static FnDef *builtins[] = {
+    &printBuiltin,       &readLineBuiltin,  &readIntBuiltin,
+    &readDoubleBuiltin,  &toStrIntBuiltin,  &toStrDoubleBuiltin,
+    &toStrStringBuiltin, &toStrUnitBuiltin, &toStrBooleanBuiltin,
+    &toIntBuiltin,       &toDoubleBuiltin,  &strLengthBuiltin,
+    &subStrBuiltin,      &ordBuiltin,       &chrBuiltin};
+
+#define BUILTIN_COUNT (sizeof(builtins) / sizeof(FnDef *))
 
 struct Symtable {
   Scope *scopes;
@@ -48,7 +166,7 @@ uint32_t get_scope_depth(uint32_t scope_id) {
 }
 
 void init_symtable() {
-  table.scope_capacity = 8;
+  table.scope_capacity = SYMTABLE_INIT_CAP;
   table.scopes = malloc(table.scope_capacity * sizeof(Scope));
   if (table.scopes == NULL) {
     error_exit(INTERNAL_ERR);
@@ -58,8 +176,6 @@ void init_symtable() {
   if (new_scope(ROOT_SCOPE) != ROOT_SCOPE) {
     error_exit(ASSERTION_ERR);
   }
-
-  // TODO: insert builtins into the root scope
 }
 
 Symbol *get_symbol(char *id, uint32_t scope_id) {
@@ -75,6 +191,48 @@ Symbol *get_symbol(char *id, uint32_t scope_id) {
   }
 }
 
+FnDef *get_builtin(char *symbol, FnArg *args) {
+  if (symbol == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  bool found_candidate = false;
+
+  for (uint32_t i = 0; i < BUILTIN_COUNT; i++) {
+    if (strcmp(builtins[i]->id, symbol) == 0) {
+      found_candidate = true;
+
+      // for checking redeclarations
+      if (args == NULL) {
+        return builtins[i];
+      }
+
+      // only builtin with Any
+      if (strcmp(builtins[i]->id, "toStr") == 0) {
+        // `Any` is the first parameter of `toStr`
+        FnParam *param = builtins[i]->params;
+        if (param != NULL && args != NULL && param->dec.type == args->type) {
+          return builtins[i];
+        }
+      } else {
+        return builtins[i];
+      }
+    }
+  }
+
+  if (found_candidate) {
+    fprintf(stderr, "No %s implementation matches signature `%s(", symbol,
+            symbol);
+    for (FnArg *arg = args; arg != NULL; arg = arg->next) {
+      fprintf(stderr, "%s, ", stringify_type(arg->type));
+    }
+    fprintf(stderr, ")`\n");
+    error_exit(ASSERTION_ERR);
+  }
+
+  return NULL;
+}
+
 /*
  * symbol is a unique pointer allocated on the heap
  */
@@ -85,8 +243,12 @@ void insert_symbol(Symbol *symbol, uint32_t scope_id) {
 
   Scope *scope = get_scope(scope_id);
   if (bvs_search(scope->tree, symbol->id) != NULL) {
-    fprintf(stderr, "Cannot declare \"%s\" twice in the same scope",
+    fprintf(stderr, "Cannot declare \"%s\" twice in the same scope\n",
             symbol->id);
+    error_exit(DECLARATION_ERR);
+  }
+  if (get_builtin(symbol->id, NULL) != NULL) {
+    fprintf(stderr, "Cannot redeclare builtin \"%s\"\n", symbol->id);
     error_exit(DECLARATION_ERR);
   }
 
