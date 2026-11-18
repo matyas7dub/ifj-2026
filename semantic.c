@@ -444,6 +444,9 @@ ExpressionType analyze_statements(Statement *statement,
     }
   case DeclarationStmt:
     type = infer_expression_type(statement->value.declaration->value);
+    if (!compare_types(statement->value.declaration->type, type)) {
+      error_exit(TYPE_ERR);
+    }
     statement->value.declaration->type = type;
 
     symbol_buffer = malloc(sizeof(Symbol));
