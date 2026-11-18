@@ -205,14 +205,16 @@ struct SFnParam {
   Declaration dec;
 };
 
+#define FN_ATTR_MAIN ((uint8_t)1)
+#define FN_ATTR_ANALYZED ((uint8_t)(1 << 1))
 typedef struct SFnDef FnDef;
 struct SFnDef {
   FnDef *next;
   char *id;
   FnParam *params;
   ExpressionType return_type;
-  bool is_main;
   StatementBlock *body;
+  uint8_t attributes;
 };
 
 typedef struct SProgram {

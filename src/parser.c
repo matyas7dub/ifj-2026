@@ -481,9 +481,9 @@ void free_fn_defs(FnDef *data) {
 FnDef *parse_fn_def() {
   Token *token = next_token();
   line_cmp = Any;
-  bool is_main = false;
+  uint8_t attrs = 0;
   if (token->type == TOKEN_MAIN) {
-    is_main = true;
+    attrs |= FN_ATTR_MAIN;
     token = next_token();
   }
 
@@ -503,7 +503,7 @@ FnDef *parse_fn_def() {
   def->id = id;
   def->params = params;
   def->return_type = return_type;
-  def->is_main = is_main;
+  def->attributes = attrs;
 
   if (peek_token()->type == INDENT) {
     def->body = parse_statement_block();

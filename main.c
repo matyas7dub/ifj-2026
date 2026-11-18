@@ -1,6 +1,7 @@
 // Autor: xhankod00
 #include <stdio.h>
 
+#include "src/callers.h"
 #include "src/parser.h"
 #include "src/scanner.h"
 #include "src/semantic.h"
@@ -23,8 +24,10 @@ int main() {
   free_tokens(&tokens);
 
   init_symtable();
+  init_callers();
   analyze_program(program_tree);
 
+  free_callers();
   free_symtable();
   free_program(program_tree);
   string_free(&input_string);

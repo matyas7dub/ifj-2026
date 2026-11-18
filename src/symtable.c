@@ -304,7 +304,7 @@ void free_symbols(BVSNodePtr tree) {
 void free_symtable() {
   for (uint32_t i = 0; i < table.scope_count; i++) {
     free_symbols(table.scopes[i].tree);
-    bvs_dispose(&table.scopes[i].tree);
+    bvs_dispose(&table.scopes[i].tree, NULL);
   }
   free(table.scopes);
   table.scope_capacity = 0;

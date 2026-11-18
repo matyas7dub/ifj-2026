@@ -14,7 +14,7 @@
 #define SYNTAX_ERR 2
 #define MISSING_ERR 3
 #define DECLARATION_ERR 4
-#define CARDINALITY_ERR 5
+#define ARITY_ERR 5
 #define TYPE_ERR 6
 #define ASSIGN_ERR 7
 #define SEMANTIC_ERR 10

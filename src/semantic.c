@@ -1,3 +1,4 @@
+#include "callers.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
@@ -26,8 +27,51 @@ void push_scope() {
   current_scope = head;
 }
 void pop_scope() {
+  if (current_scope == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
   ScopeStack *old = current_scope;
   current_scope = old->prev;
+  free(old);
+}
+// pushes the root scope to allow analyzing multiple functions at the same time
+void goto_root_scope() {
+  ScopeStack *head = malloc(sizeof(ScopeStack));
+  if (head == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  head->id = ROOT_SCOPE;
+  head->prev = current_scope;
+  current_scope = head;
+}
+typedef struct SCallChain {
+  char *id;
+  struct SCallChain *prev;
+} CallChain;
+static CallChain *current_fn = NULL;
+void push_fn(char *id) {
+  if (id == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  CallChain *head = malloc(sizeof(CallChain));
+  if (head == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  head->id = id;
+  head->prev = current_fn;
+  current_fn = head;
+}
+void pop_fn() {
+  if (current_fn == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  CallChain *old = current_fn;
+  current_fn = old->prev;
   free(old);
 }
 
@@ -98,10 +142,10 @@ ExpressionType infer_variable_type(Expression *expr) {
 void analyze_args(char *fn, FnParam *params, FnArg *args) {
   if (params != NULL && args == NULL) {
     fprintf(stderr, "Function %s called with too few arguments\n", fn);
-    error_exit(CARDINALITY_ERR);
+    error_exit(ARITY_ERR);
   } else if (params == NULL && args != NULL) {
     fprintf(stderr, "Function %s called with too many arguments\n", fn);
-    error_exit(CARDINALITY_ERR);
+    error_exit(ARITY_ERR);
   } else if (params == NULL || args == NULL) {
     // called nullary function without arguments
     return;
@@ -113,11 +157,13 @@ void analyze_args(char *fn, FnParam *params, FnArg *args) {
   if (!compare_types(params->dec.type, args->type)) {
     fprintf(stderr, "%s argument doesn't match the \"%s\" parameter of %s\n",
             stringify_type(args->type), params->dec.symbol, fn);
-    error_exit(TYPE_ERR);
+    error_exit(ARITY_ERR);
   }
 
   analyze_args(fn, params->next, args->next);
 }
+
+void analyze_function(FnDef *fn);
 
 ExpressionType analyze_function_call(Expression *expr) {
   if (expr == NULL || expr->kind != FunctionCallExpression ||
@@ -138,6 +184,17 @@ ExpressionType analyze_function_call(Expression *expr) {
       error_exit(TYPE_ERR);
     }
     fn = sym->data.fn;
+
+    // everyone in the call chain can reach this function
+    for (CallChain *caller = current_fn; caller != NULL;
+         caller = caller->prev) {
+      add_reachable(caller->id, fn->id);
+    }
+
+    // analyze only user functions, since builtins lack a body
+    goto_root_scope();
+    analyze_function(fn);
+    pop_scope();
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
   }
@@ -562,7 +619,7 @@ void analyze_block(StatementBlock *block, ExpressionType expected_return,
   pop_scope();
 }
 
-void analyze_functions(FnDef *fn) {
+void insert_functions(FnDef *fn) {
   if (fn == NULL) {
     return;
   }
@@ -574,31 +631,71 @@ void analyze_functions(FnDef *fn) {
   sym->id = fn->id;
   sym->kind = Function;
   sym->data.fn = fn;
-  if (fn->is_main) {
+  fn->attributes &= ~(FN_ATTR_ANALYZED); // set analyzed to 0
+  if (fn->attributes & FN_ATTR_MAIN) {
     insert_main(sym);
-    if (fn->params != NULL) {
-      fprintf(
-          stderr,
-          "%s cannot have any parameters, because it is annotated as `@main`\n",
-          fn->id);
-      error_exit(CARDINALITY_ERR);
-    }
   } else {
     insert_symbol(sym, get_current_scope());
+  }
+
+  insert_functions(fn->next);
+}
+
+void analyze_function(FnDef *fn) {
+  if (fn == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  // special case for direct recursion like err_recursion_unannotated
+  if (fn->return_type == UnknownExpr) {
+    for (CallChain *c = current_fn; c != NULL; c = c->prev) {
+      if (strcmp(c->id, fn->id) == 0) {
+        goto recursion_err;
+      }
+    }
+  }
+
+  if (fn->attributes & FN_ATTR_ANALYZED) {
+    return;
+  } else {
+    fn->attributes |= FN_ATTR_ANALYZED;
+  }
+
+  push_fn(fn->id);
+
+  if (fn->attributes & FN_ATTR_MAIN && fn->params != NULL) {
+    fprintf(
+        stderr,
+        "%s cannot have any parameters, because it is annotated as `@main`\n",
+        fn->id);
+    error_exit(ARITY_ERR);
   }
 
   analyze_block(fn->body, fn->return_type, fn->params);
   ExpressionType type = fn->body->eval_type;
 
   if (fn->return_type == UnknownExpr) {
+    if (recurses(fn->id)) {
+    recursion_err:
+      fprintf(stderr,
+              "Function %s recurses, so it must have an annotated type\n",
+              fn->id);
+      error_exit(TYPE_ERR);
+    }
+
     fn->return_type = type;
   } else if (!compare_types(fn->return_type, type)) {
     fprintf(stderr, "%s's body doesn't return %s\n", fn->id,
             stringify_type(fn->return_type));
     error_exit(TYPE_ERR);
   }
+  pop_fn();
+}
 
-  analyze_functions(fn->next);
+void analyze_functions(FnDef *fn) {
+  for (; fn != NULL; fn = fn->next) {
+    analyze_function(fn);
+  }
 }
 
 void analyze_program(Program *program) {
@@ -606,9 +703,16 @@ void analyze_program(Program *program) {
     error_exit(ASSERTION_ERR);
   }
 
+  // doesn't analyze, to allow out of order type inference
+  insert_functions(program->functions);
+
   analyze_functions(program->functions);
 
   if (get_main() == NULL) {
     error_exit(MISSING_ERR);
+  }
+
+  if (current_scope != NULL || current_fn != NULL) {
+    error_exit(ASSERTION_ERR);
   }
 }
