@@ -1,0 +1,18 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+    var i: Int
+    var line: String
+    var n: Int
+    var s: String
+    var x: Double
+[ast]
+func run() -> Unit
+  val line: String = (FnCall readLine)
+  val n: Int = (FnCall readInt)
+  val d: Double = (FnCall readDouble)
+  var s: String = (IdentifierExpression line)
+  var i: Int = (IdentifierExpression n)
+  var x: Double = (IdentifierExpression d)

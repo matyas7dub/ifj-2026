@@ -1,0 +1,7 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+[ast]
+func run() -> Unit
+  expr (FnCall $printString (StringLiteral y))

@@ -1,0 +1,8 @@
+import ifj26.*
+
+def scale(x: Double): Double =
+ return x * 2.0
+
+@main
+def run(): Unit =
+ val y = scale(2)

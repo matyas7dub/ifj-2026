@@ -1,0 +1,12 @@
+[symtable]
+scope 0 (root)
+  func f() -> Int
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var x: Int
+  scope 2 (fn f)
+[ast]
+func run() -> Unit
+  val x: Int = (FnCall f)
+func f() -> Int
+  expr (IntegerLiteral 1)

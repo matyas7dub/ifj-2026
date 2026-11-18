@@ -1,0 +1,16 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var b: Boolean
+    var d: Double
+    var i: Int
+    var s: String
+    var u: Unit
+[ast]
+func run() -> Unit
+  var i: Int = (IntegerLiteral 1)
+  var d: Double = (DoubleLiteral 1.5)
+  var s: String = (StringLiteral text)
+  var b: Boolean = (BoolLiteral true)
+  var u: Unit = (UnitLiteral null)

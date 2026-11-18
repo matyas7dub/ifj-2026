@@ -1,0 +1,9 @@
+import ifj26.*
+
+@main
+def run1(): Unit =
+ return
+
+@main
+def run2(): Unit =
+ return

@@ -1,0 +1,14 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var a: Boolean
+    var b: Boolean
+    var c: Boolean
+    var d: Boolean
+[ast]
+func run() -> Unit
+  var a: Boolean = (OpLt (<) (IntegerLiteral 1) (IntegerLiteral 2))
+  var b: Boolean = (OpGte (>=) (DoubleLiteral 1.5) (DoubleLiteral 2.5))
+  var c: Boolean = (OpLt (<) (StringLiteral a) (StringLiteral b))
+  var d: Boolean = (OpNeq (!=) (IntegerLiteral 1) (IntegerLiteral 2))

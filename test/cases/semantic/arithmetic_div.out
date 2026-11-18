@@ -1,0 +1,10 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+    var i: Int
+[ast]
+func run() -> Unit
+  var i: Int = (BinaryDiv (/) (IntegerLiteral 10) (IntegerLiteral 2))
+  var d: Double = (BinaryDiv (/) (DoubleLiteral 5.0) (DoubleLiteral 2.0))

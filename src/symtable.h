@@ -32,6 +32,10 @@ uint32_t new_scope(uint32_t parent);
 uint32_t get_scope_depth(uint32_t scope_id);
 void init_symtable();
 
+// read-only access to the scope tree, used by drivers/tests
+uint32_t get_scope_count(void);
+Scope *get_scope(uint32_t scope_id);
+
 Symbol *get_symbol(char *id, uint32_t scope_id);
 void insert_symbol(Symbol *symbol, uint32_t scope_id);
 /*

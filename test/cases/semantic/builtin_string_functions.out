@@ -1,0 +1,14 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var c: String
+    var n: Int
+    var o: Int
+    var s: String
+[ast]
+func run() -> Unit
+  var n: Int = (FnCall strLength (StringLiteral abc))
+  var s: String = (FnCall subStr (StringLiteral abcdef) (IntegerLiteral 1) (IntegerLiteral 3))
+  var o: Int = (FnCall ord (StringLiteral A) (IntegerLiteral 0))
+  var c: String = (FnCall chr (IntegerLiteral 65))

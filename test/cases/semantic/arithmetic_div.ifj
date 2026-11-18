@@ -1,0 +1,6 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var i = 10 / 2
+ var d = 5.0 / 2.0

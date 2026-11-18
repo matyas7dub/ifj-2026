@@ -1,0 +1,13 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  func scale(x: Double) -> Double
+  scope 1 (fn scale)
+    var x: Double
+  scope 2 (fn run)
+    var y: Double
+[ast]
+func scale(x: Double) -> Double
+  return (BinaryMul (*) (IdentifierExpression x) (DoubleLiteral 2.0))
+func run() -> Unit
+  val y: Double = (FnCall scale (FnCall $toDouble (IntegerLiteral 2)))

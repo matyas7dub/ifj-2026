@@ -1,0 +1,14 @@
+[symtable]
+scope 0 (root)
+  func add(a: Int, b: Int) -> Int
+  func @main run() -> Unit
+  scope 1 (fn add)
+    var a: Int
+    var b: Int
+  scope 2 (fn run)
+    var x: Int
+[ast]
+func add(a: Int, b: Int) -> Int
+  return (BinaryAdd (+) (IdentifierExpression a) (IdentifierExpression b))
+func run() -> Unit
+  val x: Int = (FnCall add (IntegerLiteral 1) (IntegerLiteral 2))

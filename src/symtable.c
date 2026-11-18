@@ -171,6 +171,8 @@ uint32_t new_scope(uint32_t parent) {
   return id;
 }
 
+uint32_t get_scope_count(void) { return table.scope_count; }
+
 Scope *get_scope(uint32_t scope_id) {
   if (scope_id >= table.scope_count) {
     error_exit(ASSERTION_ERR);
