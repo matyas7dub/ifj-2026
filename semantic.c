@@ -34,6 +34,17 @@ void pop_scope() {
   current_scope = old->prev;
   free(old);
 }
+// pushes the root scope to allow analyzing multiple functions at the same time
+void goto_root_scope() {
+  ScopeStack *head = malloc(sizeof(ScopeStack));
+  if (head == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  head->id = ROOT_SCOPE;
+  head->prev = current_scope;
+  current_scope = head;
+}
 
 bool compare_types(ExpressionType strong, ExpressionType weak) {
   if (weak == UnknownExpr) {
@@ -143,7 +154,9 @@ ExpressionType analyze_function_call(Expression *expr) {
     fn = sym->data.fn;
 
     // analyze only user functions, since builtins lack a body
+    goto_root_scope();
     analyze_function(fn);
+    pop_scope();
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
   }
