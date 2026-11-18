@@ -140,6 +140,10 @@ ExpressionType analyze_function_call(Expression *expr) {
     error_exit(ASSERTION_ERR);
   }
 
+  for (FnArg *arg = expr->data.call->args; arg != NULL; arg = arg->next) {
+    arg->type = infer_expression_type(arg->arg);
+  }
+
   FnDef *fn = NULL;
   Symbol *sym = get_symbol(expr->data.call->fn, get_current_scope());
   if (sym != NULL) {
