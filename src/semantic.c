@@ -129,28 +129,26 @@ ExpressionType analyze_function_call(Expression *expr) {
     arg->type = infer_expression_type(arg->arg);
   }
 
+  FnDef *fn = NULL;
   Symbol *sym = get_symbol(expr->data.call->fn, get_current_scope());
-  if (sym == NULL) {
+  if (sym != NULL) {
+    if (sym->kind != Function) {
+      fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
+              sym->id);
+      error_exit(TYPE_ERR);
+    }
+    fn = sym->data.fn;
+  } else {
+    fn = get_builtin(expr->data.call->fn, expr->data.call->args);
+  }
+
+  if (fn == NULL) {
     fprintf(stderr, "Use of undeclared function \"%s\"\n", expr->data.call->fn);
     error_exit(MISSING_ERR);
   }
 
-  if (sym->data.fn == NULL) {
-    error_exit(ASSERTION_ERR);
-  }
-
-  switch (sym->kind) {
-  case Variable:
-    fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
-            sym->id);
-    error_exit(TYPE_ERR);
-  case Function:
-    break;
-  }
-
-  analyze_args(sym->data.fn->id, sym->data.fn->params, expr->data.call->args);
-
-  return sym->data.fn->return_type;
+  analyze_args(fn->id, fn->params, expr->data.call->args);
+  return fn->return_type;
 }
 
 char *stringify_operator(ExpressionKind kind) {
