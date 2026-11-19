@@ -122,6 +122,7 @@ static bool g_indents_initialized = false;
 static int g_pending_dedents = 0;
 static bool g_foundIndent = true;
 static int g_spaceCount = 0;
+static TokenType g_previous_token = TOKEN_EOF;
 
 // Pozrieme sa, ci precitane slovo nie je nahodou klucove slovo
 TokenType resolve_keyword(const char *lexeme) {
@@ -701,7 +702,7 @@ void get_token(Token *token, int *current_line, int *current_column,
     case '(': {
       int next = lexer_getc(buffer_stream);
       (*current_column)++;
-      if (next == ')') {
+      if (next == ')' && g_previous_token != TOKEN_IDENTIFIER) {
         token->type = LITERAL_UNIT;
       } else {
         lexer_ungetc(buffer_stream, next);
@@ -872,6 +873,7 @@ Tokens get_tokens(String *input_string) {
   int current_line = 1;
   int current_column = 1;
   Token t;
+  g_previous_token = TOKEN_EOF;
 
   Buffer buffer_stream = init_lexer_buffer(input_string);
 
@@ -886,6 +888,7 @@ Tokens get_tokens(String *input_string) {
 
   while (true) {
     get_token(&t, &current_line, &current_column, &buffer_stream);
+    g_previous_token = t.type;
     tokens.arrayPtr[tokens.length] = t;
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
@@ -1031,3 +1034,4 @@ char *stringify_token(TokenType type) {
 
   return "unknown";
 }
+
