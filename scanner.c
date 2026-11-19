@@ -45,7 +45,6 @@ static const KeywordMap keywords[] = {{"def", KEYWORD_DEF},
                                       {"String", KEYWORD_STRING},
                                       {"true", KEYWORD_TRUE},
                                       {"false", KEYWORD_FALSE},
-                                      {"null", KEYWORD_NULL},
                                       {NULL, 0}};
 
 #define MAX_INDENT_LEVEL 255
@@ -322,6 +321,15 @@ char *read_multiline_string(int *current_line, int *current_column,
       buffer[length++] = '"';
       quote_run--;
     }
+    if (length + 1 >= capacity) {
+      capacity = capacity * 2;
+      char *new_buffer = realloc(buffer, capacity * sizeof(char));
+      if (new_buffer == NULL) {
+        fprintf(stderr, "Chyba pri realokacii pamate!\n");
+        error_exit(INTERNAL_ERR);
+      }
+      buffer = new_buffer;
+    }
     buffer[length++] = (char)c;
   }
 
@@ -369,6 +377,26 @@ void get_token(Token *token, int *current_line, int *current_column,
     }
 
     if (g_foundIndent) {
+      if (c == '/') {
+        int next = lexer_getc(buffer_stream);
+        (*current_column)++;
+        if (next == '/') {
+          int comment_c;
+          while ((comment_c = lexer_getc(buffer_stream)) != '\n' &&
+                 comment_c != EOF) {
+            (*current_column)++;
+          }
+          if (comment_c == '\n') {
+            (*current_line)++;
+            *current_column = 1;
+            g_spaceCount = 0;
+          }
+          continue;
+        }
+        lexer_ungetc(buffer_stream, next);
+        (*current_column)--;
+      }
+
       g_foundIndent = false;
       lexer_ungetc(buffer_stream, c);
       (*current_column)--;
@@ -562,33 +590,65 @@ void get_token(Token *token, int *current_line, int *current_column,
 
     if (c >= '0' && c <= '9') {
       char *lexeme = read_identifier(c, current_column, buffer_stream);
-      bool isDouble = strchr(lexeme, '.') != NULL ||
-                      strchr(lexeme, 'e') != NULL ||
-                      strchr(lexeme, 'E') != NULL;
+      bool isDouble =
+          strchr(lexeme, '.') != NULL || strchr(lexeme, 'e') != NULL ||
+          strchr(lexeme, 'E') != NULL || strchr(lexeme, 'd') != NULL ||
+          strchr(lexeme, 'D') != NULL;
       token->type = isDouble ? LITERAL_DOUBLE : LITERAL_INT;
       token->line = token_line;
       token->column = token_indent;
       token->attribute = lexeme;
+
+      size_t length = strlen(lexeme);
+      char *normalized = malloc(length + 1);
+      if (normalized == NULL) {
+        error_exit(INTERNAL_ERR);
+      }
+      size_t normalized_length = 0;
+      for (size_t i = 0; i < length; i++) {
+        if (lexeme[i] == '_') {
+          if (i == 0 || i + 1 == length ||
+              !isdigit((unsigned char)lexeme[i - 1]) ||
+              !isdigit((unsigned char)lexeme[i + 1])) {
+            free(normalized);
+            error_exit(LEX_ERR);
+          }
+          continue;
+        }
+        normalized[normalized_length++] = lexeme[i];
+      }
+      normalized[normalized_length] = '\0';
+
       if (!isDouble) {
         char *end = NULL;
         errno = 0;
-        long value = strtol(lexeme, &end, 10);
-        if (end == lexeme || *end != '\0' || errno == ERANGE ||
-            value > INT_MAX) {
+        long value = strtol(normalized, &end, 10);
+        if (end == normalized || *end != '\0' || errno == ERANGE ||
+            value > INT_MAX ||
+            (normalized_length > 1 && normalized[0] == '0')) {
+          free(normalized);
           fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
                   token_line);
           error_exit(LEX_ERR);
         }
+        strcpy(lexeme, normalized);
       } else {
+        if (normalized_length > 0 &&
+            (normalized[normalized_length - 1] == 'd' ||
+             normalized[normalized_length - 1] == 'D')) {
+          normalized[--normalized_length] = '\0';
+        }
         char *end = NULL;
         errno = 0;
-        strtod(lexeme, &end);
-        if (end == lexeme || *end != '\0' || errno == ERANGE) {
+        strtod(normalized, &end);
+        if (end == normalized || *end != '\0' || errno == ERANGE) {
+          free(normalized);
           fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
                   token_line);
           error_exit(LEX_ERR);
         }
       }
+      free(normalized);
       return;
     }
 
