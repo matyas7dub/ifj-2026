@@ -9,6 +9,7 @@ static BVSNodePtr analyzed_functions;
 
 typedef struct SScopeStack {
   uint32_t id;
+  ExpressionType expected_type;
   struct SScopeStack *prev;
 } ScopeStack;
 static ScopeStack *current_scope = NULL;
@@ -19,13 +20,14 @@ uint32_t get_current_scope() {
 
   return current_scope->id;
 }
-void push_scope() {
+void push_scope(ExpressionType expected_type) {
   ScopeStack *head = malloc(sizeof(ScopeStack));
   if (head == NULL) {
     error_exit(INTERNAL_ERR);
   }
 
   head->id = new_scope(get_current_scope());
+  head->expected_type = expected_type;
   head->prev = current_scope;
   current_scope = head;
 }
@@ -48,7 +50,7 @@ void goto_root_scope() {
 
 bool compare_types(ExpressionType strong, ExpressionType weak) {
   if (weak == UnknownExpr) {
-    error_exit(TYPE_ERR);
+    error_exit(ASSERTION_ERR);
   }
 
   if (strong == UnknownExpr) {
@@ -56,6 +58,35 @@ bool compare_types(ExpressionType strong, ExpressionType weak) {
   }
 
   return strong == weak;
+}
+
+bool is_function_scope(ScopeStack *scope) {
+  if (scope == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  return scope->prev == NULL || scope->prev->id == ROOT_SCOPE;
+}
+
+ExpressionType get_expected_return() {
+  if (current_scope == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  ScopeStack *top_scope = current_scope;
+  while (!is_function_scope(top_scope)) {
+    top_scope = top_scope->prev;
+  }
+
+  return top_scope->expected_type;
+}
+
+ExpressionType get_expected_eval() {
+  if (current_scope == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  return current_scope->expected_type;
 }
 
 // the only allowed implicit conversion is Int->Double
@@ -429,6 +460,12 @@ ExpressionType analyze_comp_binary(Expression *expr) {
     error_exit(TYPE_ERR);
   }
 
+  if (type_a == DoubleExpr && type_b == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->b);
+  } else if (type_b == DoubleExpr && type_a == IntExpr) {
+    implicitly_convert(DoubleExpr, IntExpr, &expr->data.binary->a);
+  }
+
   return BooleanExpr;
 }
 
@@ -527,33 +564,62 @@ ExpressionType infer_expression_type(Expression *expr) {
   return UnitExpr;
 }
 
-void analyze_block(StatementBlock *block, ExpressionType expected_return,
+bool returns_early(Statement *statement) {
+  if (statement == NULL) {
+    return false;
+  }
+
+  switch (statement->kind) {
+  case ExpressionStmt:
+  case DeclarationStmt:
+  case AssignmentStmt:
+  case WhileStmt: // body never has to run
+    return returns_early(statement->next);
+  case ConditionalStmt:
+    return (returns_early(
+                statement->value.conditional->true_branch->statements) &&
+            returns_early(
+                statement->value.conditional->false_branch->statements)) ||
+           returns_early(statement->next);
+  case ReturnStmt:
+    return true;
+  }
+
+  // unreachable
+  return false;
+}
+
+void analyze_block(StatementBlock *block, ExpressionType expected_eval_type,
                    FnParam *args);
 
 // returns the value of the last statement
-ExpressionType analyze_statements(Statement *statement,
-                                  ExpressionType expected_return) {
+ExpressionType analyze_statements(Statement *statement) {
   if (statement == NULL) {
     error_exit(ASSERTION_ERR);
   }
 
   Statement *next = statement->next;
   ExpressionType type = UnknownExpr;
+  ExpressionType expected_type = get_expected_eval();
   Symbol *symbol_buffer = NULL;
 
   switch (statement->kind) {
   case ExpressionStmt:
     if (next != NULL) {
-      return analyze_statements(next, expected_return);
+      infer_expression_type(statement->value.expression);
+      return analyze_statements(next);
     } else {
       type = infer_expression_type(statement->value.expression);
 
-      // checking because there might have been an ealy return the function
-      // definition doesn't know about
-      if (!compare_types(expected_return, type)) {
-        if (implicitly_convert(expected_return, type,
+      if (is_function_scope(current_scope) &&
+          get_expected_return() == UnitExpr) {
+        return true;
+      }
+
+      if (!compare_types(expected_type, type)) {
+        if (implicitly_convert(expected_type, type,
                                &statement->value.expression)) {
-          type = expected_return;
+          type = expected_type;
         } else {
           error_exit(TYPE_ERR);
         }
@@ -579,9 +645,13 @@ ExpressionType analyze_statements(Statement *statement,
     insert_symbol(symbol_buffer, get_current_scope());
 
     if (next != NULL) {
-      return analyze_statements(next, expected_return);
+      return analyze_statements(next);
     } else {
-      return UnitExpr;
+      if (compare_types(expected_type, UnitExpr)) {
+        return UnitExpr;
+      } else {
+        error_exit(TYPE_ERR);
+      }
     }
   case AssignmentStmt:
     type = infer_expression_type(statement->value.assignment->value);
@@ -599,9 +669,13 @@ ExpressionType analyze_statements(Statement *statement,
       error_exit(TYPE_ERR);
     }
     if (next != NULL) {
-      return analyze_statements(next, expected_return);
+      return analyze_statements(next);
     } else {
-      return UnitExpr;
+      if (compare_types(expected_type, UnitExpr)) {
+        return UnitExpr;
+      } else {
+        error_exit(TYPE_ERR);
+      }
     }
   case ConditionalStmt:
     type = infer_expression_type(statement->value.conditional->condition);
@@ -609,16 +683,27 @@ ExpressionType analyze_statements(Statement *statement,
       error_exit(TYPE_ERR);
     }
 
-    // TODO check these with Control extension
-    analyze_block(statement->value.conditional->true_branch, expected_return,
+    analyze_block(statement->value.conditional->true_branch, UnknownExpr, NULL);
+    analyze_block(statement->value.conditional->false_branch, UnknownExpr,
                   NULL);
-    analyze_block(statement->value.conditional->false_branch, expected_return,
-                  NULL);
+    bool both_branches_unit =
+        statement->value.conditional->true_branch->eval_type == UnitExpr &&
+        statement->value.conditional->false_branch->eval_type == UnitExpr;
 
     if (next != NULL) {
-      return analyze_statements(next, expected_return);
+      return analyze_statements(next);
     } else {
-      return UnitExpr;
+      if (expected_type == UnitExpr || returns_early(statement) ||
+          (expected_type == UnknownExpr && both_branches_unit)) {
+        return UnitExpr;
+      } else {
+        fprintf(stderr, "An if statement is allowed to be at the end of a "
+                        "function body only if:\n"
+                        "  - the function returns Unit\n"
+                        "  - all branches return early\n"
+                        "  - all branches evaluate to Unit\n");
+        error_exit(TYPE_ERR);
+      }
     }
   case WhileStmt:
     type = infer_expression_type(statement->value.whileStmt->condition);
@@ -626,44 +711,66 @@ ExpressionType analyze_statements(Statement *statement,
       error_exit(TYPE_ERR);
     }
 
-    analyze_block(statement->value.whileStmt->body, expected_return, NULL);
+    analyze_block(statement->value.whileStmt->body, UnknownExpr, NULL);
 
     if (next != NULL) {
-      return analyze_statements(next, expected_return);
+      return analyze_statements(next);
     } else {
-      return UnitExpr;
-    }
-  case ReturnStmt:
-    if (statement->value.returnStmt->value != NULL) {
-      type = infer_expression_type(statement->value.returnStmt->value);
-    } else {
-      type = UnitExpr;
-    }
-
-    if (expected_return == UnknownExpr) {
-      expected_return = type;
-    } else if (!compare_types(expected_return, type)) {
-      if (implicitly_convert(expected_return, type,
-                             &statement->value.returnStmt->value)) {
-        type = expected_return;
+      if (compare_types(expected_type, UnitExpr)) {
+        return UnitExpr;
       } else {
         error_exit(TYPE_ERR);
+      }
+    }
+  case ReturnStmt:
+    expected_type = get_expected_return();
+    if (expected_type == UnknownExpr) {
+      fprintf(stderr, "Return statements are only allowed in functions that "
+                      "have an explicit return type\n");
+      error_exit(TYPE_ERR);
+    }
+
+    if (statement->value.returnStmt->value == NULL) {
+      if (expected_type != UnitExpr) {
+        fprintf(stderr,
+                "Bare return is only allowed in functions that return Unit\n");
+        error_exit(TYPE_ERR);
+      } else {
+        type = UnitExpr;
+      }
+    } else {
+      type = infer_expression_type(statement->value.returnStmt->value);
+      if (expected_type != UnitExpr && !compare_types(expected_type, type)) {
+        if (implicitly_convert(expected_type, type,
+                               &statement->value.returnStmt->value)) {
+          type = expected_type;
+        } else {
+          fprintf(stderr, "Expected %s, but returned %s\n",
+                  stringify_type(expected_type), stringify_type(type));
+          error_exit(TYPE_ERR);
+        }
       }
     }
 
     if (next != NULL) {
       // TODO: statement position metadata
       fprintf(stderr, "Unreachable code after return\n");
-      analyze_statements(next, expected_return);
-    }
-
-    if (get_scope_depth(get_current_scope()) != 1) {
-      // we are not in a function
-      // `return type` could lead to assigning the *function* return value
-      // to a variable inside the function (I don't mean recursion)
-      return UnitExpr;
+      analyze_statements(next);
     } else {
-      return type;
+      if (is_function_scope(current_scope)) {
+        if (expected_type == UnitExpr) {
+          return UnitExpr;
+        }
+      } else {
+        type = UnitExpr;
+      }
+
+      expected_type = get_expected_eval();
+      if (compare_types(expected_type, type)) {
+        return UnitExpr;
+      } else {
+        error_exit(TYPE_ERR);
+      }
     }
   }
 
@@ -705,10 +812,10 @@ void analyze_block(StatementBlock *block, ExpressionType expected_return,
     error_exit(SYNTAX_ERR); // empty block
   }
 
-  push_scope();
+  push_scope(expected_return);
   insert_params(params, get_current_scope());
   block->scope_id = get_current_scope();
-  block->eval_type = analyze_statements(block->statements, expected_return);
+  block->eval_type = analyze_statements(block->statements);
   pop_scope();
 }
 
@@ -763,9 +870,13 @@ void analyze_function(FnDef *fn) {
 
   if (fn->return_type == UnknownExpr) {
     fn->return_type = type;
-  } else if (!compare_types(fn->return_type, type)) {
-    fprintf(stderr, "%s's body doesn't return %s\n", fn->id,
-            stringify_type(fn->return_type));
+  } else {
+    // types are checked in body analysis
+  }
+
+  if (fn->is_main && fn->return_type != UnitExpr) {
+    fprintf(stderr, "%s must return Unit, because it is annotated as `@main`\n",
+            fn->id);
     error_exit(TYPE_ERR);
   }
 }

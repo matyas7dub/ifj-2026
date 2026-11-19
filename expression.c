@@ -1,5 +1,5 @@
-#include "error.h"
 #include "expression.h"
+#include "error.h"
 #include "parser.h"
 #include "scanner.h"
 #include <stdbool.h>
