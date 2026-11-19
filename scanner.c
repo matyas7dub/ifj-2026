@@ -698,12 +698,21 @@ void get_token(Token *token, int *current_line, int *current_column,
       token->column = token_indent;
       return;
     }
-    case '(':
-      token->type = SYMBOL_OPENING_ROUND_BRACKET;
+    case '(': {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next == ')') {
+        token->type = LITERAL_UNIT;
+      } else {
+        lexer_ungetc(buffer_stream, next);
+        (*current_column)--;
+        token->type = SYMBOL_OPENING_ROUND_BRACKET;
+      }
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
       return;
+    }
     case ')':
       token->type = SYMBOL_CLOSING_ROUND_BRACKET;
       token->attribute = NULL;
@@ -1005,6 +1014,8 @@ char *stringify_token(TokenType type) {
     return "boolean";
   case LITERAL_DOUBLE:
     return "double";
+  case LITERAL_UNIT:
+    return "unit";
 
   case TOKEN_IDENTIFIER:
     return "identifier";
