@@ -10,6 +10,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+// Translating a normal string into IFJcode26 format, the output must be at
+// least 8 bytes long.
 static void translate_string_operand(const char *str, size_t size,
                                      char *output) {
   size_t i = 0;
@@ -40,6 +42,7 @@ static void translate_string_operand(const char *str, size_t size,
   }
 }
 
+// Translating an IROperand into IFJcode26 format
 static void translate_operand(const IROperand *operand, size_t size,
                               char *output) {
   switch (operand->kind) {
@@ -94,6 +97,8 @@ static void translate_operand(const IROperand *operand, size_t size,
   }
 }
 
+// Translating an IRInstruction into IFJcode26 format, the output is written to
+// the provided FILE stream.
 static void translate_instruction(const IRInstruction *instruction,
                                   const IRInstruction *prev_instruction,
                                   FILE *output) {
@@ -208,6 +213,7 @@ static void translate_instruction(const IRInstruction *instruction,
   }
 }
 
+// Starts the output file and then stranslates all instructions one by one
 bool generate_target_code(IRProgram *ir, FILE *out_str) {
   if (ir == NULL || out_str == NULL) {
     return false;
