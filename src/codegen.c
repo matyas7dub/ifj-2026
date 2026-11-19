@@ -22,7 +22,7 @@ static const char *builtins = "\nLABEL print\n"
                               "WRITE LF@%arg0\n"
                               "JUMP $print_end\n"
                               "LABEL $print_nil\n"
-                              "WRITE string@()\n"
+                              "WRITE string@\\040\\041\n"
                               "LABEL $print_end\n"
                               "MOVE LF@%retval nil@nil\n"
                               "POPFRAME\n"
@@ -33,7 +33,7 @@ static const char *builtins = "\nLABEL print\n"
                               "DEFVAR LF@%retval\n"
                               "READ LF@%retval string\n"
                               "JUMPIFNEQ $readLine_end LF@%retval nil@nil\n"
-                              "MOVE LF@%retval string@\n"
+                              "MOVE LF@%retval string@\\040\\041\n"
                               "LABEL $readLine_end\n"
                               "POPFRAME\n"
                               "RETURN\n"
@@ -185,7 +185,7 @@ static void translate_string_operand(const char *str, size_t size,
 
   while (*str != '\0' && i < size - 4) {
     unsigned char a = (unsigned char)*str;
-    if (a <= 32 || a == 35 || a == 92) {
+    if (a <= 32 || a == 35 || a == 40 || a == 41 || a == 92) {
       int written = snprintf(output + i, size - i, "\\%03d", a);
       if (written > 0) {
         i += (size_t)written;
