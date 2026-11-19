@@ -1,6 +1,7 @@
 // Autor: xhankod00
 #include <stdio.h>
 
+#include "src/codegen.h"
 #include "src/input.h"
 #include "src/ir.h"
 #include "src/ir_generator.h"
@@ -39,6 +40,10 @@ int main() {
   if (!ir_generate_program(ir, program_tree)) {
     fprintf(stderr, "IR generation failed.\n");
     ir_free(ir);
+    return 99;
+  }
+
+  if (!generate_target_code(ir, stdout)) {
     return 99;
   }
 
