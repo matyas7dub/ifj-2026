@@ -1,8 +1,8 @@
+#include "symtable.h"
 #include "bvs.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
-#include "symtable.h"
 #include <string.h>
 
 #define SYMTABLE_INIT_CAP 8
@@ -231,7 +231,8 @@ FnDef *get_builtin(char *symbol, FnArg *args) {
       }
 
       // first parameter is Any
-      if (strcmp(builtins[i]->id, "toStr") == 0 || strcmp(builtins[i]->id, "print") == 0) {
+      if (strcmp(builtins[i]->id, "toStr") == 0 ||
+          strcmp(builtins[i]->id, "print") == 0) {
         FnParam *param = builtins[i]->params;
         if (param != NULL && args != NULL && param->dec.type == args->type) {
           return builtins[i];
@@ -281,6 +282,11 @@ void insert_symbol(Symbol *symbol, uint32_t scope_id) {
 }
 
 void insert_main(Symbol *symbol) {
+  if (table.main_fn != NULL) {
+    fprintf(stderr, "Only one `@main` annotation is allowed\n");
+    error_exit(DECLARATION_ERR);
+  }
+
   if (symbol == NULL || symbol->kind != Function) {
     error_exit(ASSERTION_ERR);
   }
