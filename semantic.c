@@ -90,13 +90,19 @@ bool implicitly_convert(ExpressionType strong, ExpressionType weak,
   return false;
 }
 
-// the print builtin needs to have its argument wrapped in toStr
-void builtin_arg_fix(char *builtin, FnArg **args) {
+/*
+ * the print builtin needs to have its argument wrapped in toStr
+ * the toStr builtin needs to be renamed
+ *
+ * WARNING the `**builtin` pointer *cannot* point to the `id` field in the
+ * static builtin allocation
+ */
+void builtin_fix(char **builtin, FnArg **args) {
   if (builtin == NULL || args == NULL) {
     error_exit(ASSERTION_ERR);
   }
 
-  if (strcmp(builtin, "print") == 0) {
+  if (strcmp(*builtin, "print") == 0) {
     if (*args == NULL) {
       // shouldn't happen
       error_exit(CARDINALITY_ERR);
@@ -125,6 +131,34 @@ void builtin_arg_fix(char *builtin, FnArg **args) {
     conversion_arg->next = (*args)->next;
     (*args)->next = NULL;
     *args = conversion_arg;
+  } else if (strcmp(*builtin, "toStr") == 0) {
+    if (*args == NULL) {
+      error_exit(CARDINALITY_ERR);
+    }
+
+    char *new_name;
+    switch ((*args)->type) {
+    case IntExpr:
+      new_name = strdup("$toStrInt");
+      break;
+    case DoubleExpr:
+      new_name = strdup("$toStrDouble");
+      break;
+    case StringExpr:
+      new_name = strdup("$toStrString");
+      break;
+    case UnitExpr:
+      new_name = strdup("$toStrUnit");
+      break;
+    case BooleanExpr:
+      new_name = strdup("$toStrBoolean");
+      break;
+    case UnknownExpr:
+      error_exit(ASSERTION_ERR);
+    }
+
+    free(*builtin);
+    *builtin = new_name;
   }
 }
 
@@ -231,7 +265,7 @@ ExpressionType analyze_function_call(Expression *expr) {
   } else {
     fn = get_builtin(expr->data.call->fn, expr->data.call->args);
     if (fn != NULL) {
-      builtin_arg_fix(fn->id, &expr->data.call->args);
+      builtin_fix(&expr->data.call->fn, &expr->data.call->args);
     }
   }
 
