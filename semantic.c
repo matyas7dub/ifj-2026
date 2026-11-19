@@ -251,11 +251,13 @@ void analyze_args(char *fn, FnParam *params, FnArg *args) {
     return;
   }
 
-  ExpressionType arg_type = infer_expression_type(args->arg);
-  if (!compare_types(params->dec.type, arg_type) &&
-      !implicitly_convert(params->dec.type, arg_type, &args->arg)) {
+  if (args->type == UnknownExpr) {
+    args->type = infer_expression_type(args->arg);
+  }
+  if (!compare_types(params->dec.type, args->type) &&
+      !implicitly_convert(params->dec.type, args->type, &args->arg)) {
     fprintf(stderr, "%s argument doesn't match the \"%s\" parameter of %s\n",
-            stringify_type(arg_type), params->dec.symbol, fn);
+            stringify_type(args->type), params->dec.symbol, fn);
     error_exit(TYPE_ERR);
   }
 
