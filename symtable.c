@@ -18,12 +18,36 @@
           },                                                                   \
   }
 
-// `print`'s argument is wrapped in `toStr`'
-static_param(printParam, "value", StringExpr, NULL);
-static FnDef printBuiltin = {
+// we can't just do print(toStr(arg)), because the format differs
+static_param(printIntParam, "value", IntExpr, NULL);
+static FnDef printIntBuiltin = {
     .id = "print",
     .return_type = UnitExpr,
-    .params = &printParam,
+    .params = &printIntParam,
+};
+static_param(printDoubleParam, "value", DoubleExpr, NULL);
+static FnDef printDoubleBuiltin = {
+    .id = "print",
+    .return_type = UnitExpr,
+    .params = &printDoubleParam,
+};
+static_param(printStringParam, "value", StringExpr, NULL);
+static FnDef printStringBuiltin = {
+    .id = "print",
+    .return_type = UnitExpr,
+    .params = &printStringParam,
+};
+static_param(printUnitParam, "value", UnitExpr, NULL);
+static FnDef printUnitBuiltin = {
+    .id = "print",
+    .return_type = UnitExpr,
+    .params = &printUnitParam,
+};
+static_param(printBooleanParam, "value", BooleanExpr, NULL);
+static FnDef printBooleanBuiltin = {
+    .id = "print",
+    .return_type = UnitExpr,
+    .params = &printBooleanParam,
 };
 static FnDef readLineBuiltin = {
     .id = "readLine",
@@ -108,15 +132,14 @@ static FnDef chrBuiltin = {
     .params = &chrParam,
 };
 
-// "print",        "readLine",   "readInt",       "readDouble", "$toStrInt",
-// "$toStrDouble", "$toStrUnit", "$toStrBoolean", "toInt",      "strLength",
-// "subStr",       "ord",        "chr",
 static FnDef *builtins[] = {
-    &printBuiltin,       &readLineBuiltin,  &readIntBuiltin,
-    &readDoubleBuiltin,  &toStrIntBuiltin,  &toStrDoubleBuiltin,
-    &toStrStringBuiltin, &toStrUnitBuiltin, &toStrBooleanBuiltin,
-    &toIntBuiltin,       &toDoubleBuiltin,  &strLengthBuiltin,
-    &subStrBuiltin,      &ordBuiltin,       &chrBuiltin};
+    &printIntBuiltin,     &printDoubleBuiltin,  &printStringBuiltin,
+    &printUnitBuiltin,    &printBooleanBuiltin, &readLineBuiltin,
+    &readIntBuiltin,      &readDoubleBuiltin,   &toStrIntBuiltin,
+    &toStrDoubleBuiltin,  &toStrStringBuiltin,  &toStrUnitBuiltin,
+    &toStrBooleanBuiltin, &toIntBuiltin,        &toDoubleBuiltin,
+    &strLengthBuiltin,    &subStrBuiltin,       &ordBuiltin,
+    &chrBuiltin};
 
 #define BUILTIN_COUNT (sizeof(builtins) / sizeof(FnDef *))
 
@@ -207,9 +230,8 @@ FnDef *get_builtin(char *symbol, FnArg *args) {
         return builtins[i];
       }
 
-      // only builtin with Any
-      if (strcmp(builtins[i]->id, "toStr") == 0) {
-        // `Any` is the first parameter of `toStr`
+      // first parameter is Any
+      if (strcmp(builtins[i]->id, "toStr") == 0 || strcmp(builtins[i]->id, "print") == 0) {
         FnParam *param = builtins[i]->params;
         if (param != NULL && args != NULL && param->dec.type == args->type) {
           return builtins[i];

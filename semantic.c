@@ -91,8 +91,7 @@ bool implicitly_convert(ExpressionType strong, ExpressionType weak,
 }
 
 /*
- * the print builtin needs to have its argument wrapped in toStr
- * the toStr builtin needs to be renamed
+ * renames builtins to their generated names
  *
  * WARNING the `**builtin` pointer *cannot* point to the `id` field in the
  * static builtin allocation
@@ -102,41 +101,40 @@ void builtin_fix(char **builtin, FnArg **args) {
     error_exit(ASSERTION_ERR);
   }
 
+  char *new_name;
   if (strcmp(*builtin, "print") == 0) {
     if (*args == NULL) {
       // shouldn't happen
       error_exit(CARDINALITY_ERR);
     }
 
-    if ((*args)->type == StringExpr) {
-      return; // no need to wrap
+    switch ((*args)->type) {
+    case IntExpr:
+      new_name = strdup("$printInt");
+      break;
+    case DoubleExpr:
+      new_name = strdup("$printDouble");
+      break;
+    case StringExpr:
+      new_name = strdup("$printString");
+      break;
+    case UnitExpr:
+      new_name = strdup("$printUnit");
+      break;
+    case BooleanExpr:
+      new_name = strdup("$printBoolean");
+      break;
+    case UnknownExpr:
+      error_exit(ASSERTION_ERR);
     }
 
-    Expression *conversion_expr = malloc(sizeof(Expression));
-    FnCall *conversion_call = malloc(sizeof(FnCall));
-    char *fn = strdup("toStr");
-    FnArg *conversion_arg = malloc(sizeof(FnArg));
-    if (conversion_expr == NULL || conversion_call == NULL || fn == NULL ||
-        conversion_arg == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
-
-    conversion_call->fn = fn;
-    conversion_call->args = *args;
-    conversion_expr->data.call = conversion_call;
-    conversion_expr->kind = FunctionCallExpression;
-
-    conversion_arg->type = StringExpr;
-    conversion_arg->arg = conversion_expr;
-    conversion_arg->next = (*args)->next;
-    (*args)->next = NULL;
-    *args = conversion_arg;
+    free(*builtin);
+    *builtin = new_name;
   } else if (strcmp(*builtin, "toStr") == 0) {
     if (*args == NULL) {
       error_exit(CARDINALITY_ERR);
     }
 
-    char *new_name;
     switch ((*args)->type) {
     case IntExpr:
       new_name = strdup("$toStrInt");
