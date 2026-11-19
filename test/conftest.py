@@ -40,6 +40,16 @@ def compiler_binary() -> Path:
 
 
 @pytest.fixture(scope="session")
+def interpreter_binary() -> Path:
+    """Reference interpreter from the build directory (distributed separately)."""
+    path = next(BUILD_DIR.glob("ic26int*"), None)
+    if path is None:
+        pytest.fail("interpreter binary missing; download from Moodle first")
+    else:
+        return path
+
+
+@pytest.fixture(scope="session")
 def build_driver():
     """Locator for component drivers built by `make drivers` into test/build.
 

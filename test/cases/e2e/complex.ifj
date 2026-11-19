@@ -1,0 +1,24 @@
+import ifj26.*
+
+def f() =
+  var i: Double = 10d
+  while i > 0 do
+    print_fact(toInt(i))
+    i = i - 1
+    if i == 4 then
+      i = 0
+
+def print_fact(value: Int): Unit =
+  if value < 1 then
+    print("0\n")
+  else
+    var out = 1
+    var temp = value
+    while temp > 1 do
+      out = out * temp
+      temp = temp - 1
+
+    print(toStr(temp) + "\n")
+
+@main def main(): Unit =
+  f()

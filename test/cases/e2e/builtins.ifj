@@ -1,0 +1,51 @@
+import ifj26.*
+
+@main
+def foo(): Unit =
+  // print
+  print(1); print("\n")
+  print(1d); print("\n")
+  print("hi"); print("\n")
+  print(true); print("\n")
+  print(()); print("\n")
+
+  // readLine
+  val s: String = readLine()
+  print(s)
+
+  // readInt
+  val i: Int = readInt()
+  print(i)
+  print("\n")
+
+  // readDouble
+  val d: Double = readDouble()
+  print(d)
+  print("\n")
+
+  // toStr
+  print(toStr(1)); print("\n")
+  print(toStr(1d)); print("\n")
+  print(toStr("hi")); print("\n")
+  print(toStr(true)); print("\n")
+  print(toStr(())); print("\n")
+
+  // toInt
+  print(toInt(3.14))
+  print("\n")
+
+  // strLength
+  print(strLength("foobar"))
+  print("\n")
+
+  // substr
+  print(subStr("123456789", 5, 7))
+  print("\n")
+
+  // ord
+  print(ord("a", 0))
+  print("\n")
+
+  // chr
+  print(chr(98))
+  print("\n")

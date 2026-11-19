@@ -6,22 +6,26 @@ but the suite doesn't break. Remove the pytestmark when the compiler is
 done.
 """
 
+import os
+
 import pytest
 
-from helpers import diff_out, load_cases, run_program
+from conftest import BUILD_DIR
+from helpers import compare_outputs, load_e2e_cases, run_program
 
 
-@pytest.mark.parametrize("src,out,expected_code", load_cases("e2e"))
-def test_e2e(src, out, expected_code, compiler_binary):
-    proc = run_program(compiler_binary, src)
+@pytest.mark.parametrize("src,input,out,expected_code", load_e2e_cases())
+def test_e2e(src, input, out, expected_code, compiler_binary, interpreter_binary):
+    print(src.read_text().rstrip())
 
-    if expected_code == 0:
-        pytest.xfail("end-to-end compiler not implemented yet")
-        assert proc.returncode == 0, f"compiler failed unexpectedly:\n{proc.stderr}"
-        expected = out.read_text() if out.exists() else ""
-        diff_out(expected, proc)
-    else:
-        assert proc.returncode == expected_code, (
-            f"expected exit {expected_code}, got {proc.returncode}"
-        )
-        assert proc.stdout == "", "error case must not write to stdout"
+    ifjcode_path = BUILD_DIR / "e2e" / (str(src.stem) + ".IFJcode")
+    comp = run_program(compiler_binary, src)
+    assert comp.returncode == 0, (
+        f"failed to compile .ifj source code:\n{comp.stderr or 'empty stderr'}"
+    )
+    os.makedirs(ifjcode_path.parent, exist_ok=True)
+    with open(ifjcode_path, "+w") as f:
+        f.write(comp.stdout)
+
+    intp = run_program(interpreter_binary, input, args=(str(ifjcode_path),))
+    compare_outputs(intp, out, expected_code)
