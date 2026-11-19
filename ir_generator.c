@@ -58,14 +58,6 @@ static bool get_binary_opcode(ExpressionKind kind, IROpcode *opcode) {
     *opcode = IR_NEQ;
     return true;
 
-  case LogicalAnd:
-    *opcode = IR_AND;
-    return true;
-
-  case LogicalOr:
-    *opcode = IR_OR;
-    return true;
-
   default:
     return false;
   }
@@ -180,6 +172,69 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
   IROperand right;
   IROperand result;
 
+  if (expression->kind == LogicalAnd || expression->kind == LogicalOr) {
+    if (expression->data.binary == NULL) {
+      return false;
+    }
+
+    if (!ir_generate_expression(ir, expression->data.binary->a, &left)) {
+      return false;
+    }
+
+    uint32_t temp_id = ir_new_temp(ir);
+    uint32_t right_label = ir_new_label(ir);
+    uint32_t end_label = ir_new_label(ir);
+    if (temp_id == UINT32_MAX || right_label == UINT32_MAX ||
+        end_label == UINT32_MAX) {
+      return false;
+    }
+
+    result = ir_operand_temp(temp_id);
+
+    if (expression->kind == LogicalAnd) {
+      if (!emit_instruction(ir, IR_MOVE, result, ir_operand_bool(false),
+                            ir_operand_none())) {
+        return false;
+      }
+
+      if (!emit_instruction(ir, IR_JUMP_IF, left, ir_operand_label(right_label),
+                            ir_operand_label(end_label))) {
+        return false;
+      }
+    } else {
+      if (!emit_instruction(ir, IR_MOVE, result, ir_operand_bool(true),
+                            ir_operand_none())) {
+        return false;
+      }
+
+      if (!emit_instruction(ir, IR_JUMP_IF, left, ir_operand_label(end_label),
+                            ir_operand_label(right_label))) {
+        return false;
+      }
+    }
+
+    if (!emit_instruction(ir, IR_LABEL, ir_operand_label(right_label),
+                          ir_operand_none(), ir_operand_none())) {
+      return false;
+    }
+
+    if (!ir_generate_expression(ir, expression->data.binary->b, &right)) {
+      return false;
+    }
+
+    if (!emit_instruction(ir, IR_MOVE, result, right, ir_operand_none())) {
+      return false;
+    }
+
+    if (!emit_instruction(ir, IR_LABEL, ir_operand_label(end_label),
+                          ir_operand_none(), ir_operand_none())) {
+      return false;
+    }
+
+    *out = result;
+    return true;
+  }
+
   switch (expression->kind) {
 
   /* Integer literal */
@@ -284,9 +339,7 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
   case OpGt:
   case OpGte:
   case OpEq:
-  case OpNeq:
-  case LogicalAnd:
-  case LogicalOr: {
+  case OpNeq: {
     if (expression->data.binary == NULL) {
       return false;
     }
@@ -444,7 +497,8 @@ static bool generate_conditional(IRProgram *ir, Conditional *conditional,
   IROperand false_result;
   bool false_terminated = false;
 
-  if (!ir_generate_statements(ir, conditional->false_branch->statements,
+  if (conditional->false_branch != NULL &&
+      !ir_generate_statements(ir, conditional->false_branch->statements,
                               &false_result, &false_terminated)) {
     return false;
   }

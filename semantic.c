@@ -3,9 +3,52 @@
 #include "expression.h"
 #include "parser.h"
 #include "symtable.h"
+#include <string.h>
 
 // prevents infinite recursion
 static BVSNodePtr analyzed_functions;
+
+typedef struct SFnAnalysisStack {
+  const char *id;
+  struct SFnAnalysisStack *prev;
+} FnAnalysisStack;
+
+static FnAnalysisStack *analysis_stack = NULL;
+
+static bool is_currently_analyzing(const char *id) {
+  if (id == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  for (FnAnalysisStack *node = analysis_stack; node != NULL; node = node->prev) {
+    if (strcmp(node->id, id) == 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+static void push_analyzing(const char *id) {
+  FnAnalysisStack *node = malloc(sizeof(FnAnalysisStack));
+  if (node == NULL) {
+    error_exit(INTERNAL_ERR);
+  }
+
+  node->id = id;
+  node->prev = analysis_stack;
+  analysis_stack = node;
+}
+
+static void pop_analyzing(void) {
+  if (analysis_stack == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  FnAnalysisStack *old = analysis_stack;
+  analysis_stack = old->prev;
+  free(old);
+}
 
 typedef struct SScopeStack {
   uint32_t id;
@@ -288,6 +331,13 @@ ExpressionType analyze_function_call(Expression *expr) {
       break;
     }
     fn = sym->data.fn;
+
+    if (is_currently_analyzing(fn->id) && get_expected_return() == UnknownExpr) {
+      fprintf(stderr,
+              "Function %s recurses, so it must have an annotated type\n",
+              fn->id);
+      error_exit(SEMANTIC_ERR);
+    }
 
     // analyze only user functions, since builtins lack a body
     goto_root_scope();
@@ -578,11 +628,12 @@ bool returns_early(Statement *statement) {
   case WhileStmt: // body never has to run
     return returns_early(statement->next);
   case ConditionalStmt:
-    return (returns_early(
+    return returns_early(statement->next) ||
+           (returns_early(
                 statement->value.conditional->true_branch->statements) &&
-            returns_early(
-                statement->value.conditional->false_branch->statements)) ||
-           returns_early(statement->next);
+            (statement->value.conditional->false_branch == NULL ||
+             returns_early(
+                 statement->value.conditional->false_branch->statements)));
   case ReturnStmt:
     return true;
   }
@@ -615,7 +666,7 @@ ExpressionType analyze_statements(Statement *statement) {
 
       if (is_function_scope(current_scope) &&
           get_expected_return() == UnitExpr) {
-        return true;
+        return UnitExpr;
       }
 
       if (!compare_types(expected_type, type)) {
@@ -685,12 +736,15 @@ ExpressionType analyze_statements(Statement *statement) {
       error_exit(TYPE_ERR);
     }
 
+    bool both_branches_unit = false;
     analyze_block(statement->value.conditional->true_branch, UnknownExpr, NULL);
-    analyze_block(statement->value.conditional->false_branch, UnknownExpr,
-                  NULL);
-    bool both_branches_unit =
-        statement->value.conditional->true_branch->eval_type == UnitExpr &&
-        statement->value.conditional->false_branch->eval_type == UnitExpr;
+    if (statement->value.conditional->false_branch != NULL) {
+      analyze_block(statement->value.conditional->false_branch, UnknownExpr,
+                    NULL);
+      both_branches_unit =
+          statement->value.conditional->true_branch->eval_type == UnitExpr &&
+          statement->value.conditional->false_branch->eval_type == UnitExpr;
+    }
 
     if (next != NULL) {
       return analyze_statements(next);
@@ -848,6 +902,10 @@ void analyze_function(FnDef *fn) {
   }
 
   if (bvs_search(analyzed_functions, fn->id) != NULL) {
+    return;
+  }
+
+  if (is_currently_analyzing(fn->id)) {
     if (fn->return_type == UnknownExpr) {
       fprintf(stderr,
               "Function %s recurses, so it must have an annotated type\n",
@@ -855,9 +913,9 @@ void analyze_function(FnDef *fn) {
       error_exit(SEMANTIC_ERR);
     }
     return;
-  } else {
-    bvs_insert(&analyzed_functions, fn->id, fn);
   }
+
+  push_analyzing(fn->id);
 
   if (fn->is_main && fn->params != NULL) {
     fprintf(
@@ -881,6 +939,9 @@ void analyze_function(FnDef *fn) {
             fn->id);
     error_exit(TYPE_ERR);
   }
+
+  pop_analyzing();
+  bvs_insert(&analyzed_functions, fn->id, fn);
 }
 
 void analyze_functions(FnDef *fn) {
