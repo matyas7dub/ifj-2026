@@ -180,8 +180,6 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
   IROperand right;
   IROperand result;
 
-  printf("[IR DEBUG] Generuji expression kind = %d\n", expression->kind);
-
   switch (expression->kind) {
 
   /* Integer literal */
@@ -326,7 +324,6 @@ bool ir_generate_expression(IRProgram *ir, Expression *expression,
     return generate_function_call(ir, expression->data.call, out);
 
   default:
-    printf("[IR DEBUG] Nepodporovany expression kind: %d\n", expression->kind);
     return false;
   }
 }
