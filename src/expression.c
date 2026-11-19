@@ -877,7 +877,32 @@ Expression *create_binary_expression(TokenType op, Expression *left,
 Expression *parse_expression_maybe(void) {
   TokenType type = peek_token()->type;
 
-  if (type == DEDENT || type == TOKEN_EOF || type == KEYWORD_ELSE) {
+  switch (type) {
+  case SYMBOL_MINUS:
+  case SYMBOL_MULTIPLY:
+  case SYMBOL_PLUS:
+  case SYMBOL_DIVIDE:
+  case SYMBOL_EQUALS:
+  case SYMBOL_NOT_EQUALS:
+  case SYMBOL_NOT:
+  case SYMBOL_AND:
+  case SYMBOL_OR:
+  case SYMBOL_GREATER:
+  case SYMBOL_LESS:
+  case SYMBOL_GREATER_OR_EQUAL:
+  case SYMBOL_LESS_OR_EQUAL:
+  case SYMBOL_OPENING_ROUND_BRACKET:
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+  case LITERAL_STRING:
+  case LITERAL_INT:
+  case LITERAL_BOOLEAN:
+  case LITERAL_DOUBLE:
+  case LITERAL_UNIT:
+  case KEYWORD_TRUE:
+  case KEYWORD_FALSE:
+  case TOKEN_IDENTIFIER:
+    break;
+  default:
     return NULL;
   }
 
