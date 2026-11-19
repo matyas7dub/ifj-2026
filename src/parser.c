@@ -142,6 +142,8 @@ ExpressionType parse_type() {
     return StringExpr;
   case KEYWORD_UNIT:
     return UnitExpr;
+  case KEYWORD_BOOLEAN:
+    return BooleanExpr;
   default:
     error_at(SYNTAX_ERR, token->line, token->column,
              "Expected one of `Int`, `Double`, `String`, `Unit` got %s\n",
@@ -222,7 +224,9 @@ void free_statements(Statement *data) {
   case ConditionalStmt:
     free_expression(data->value.conditional->condition);
     free_statement_block(data->value.conditional->true_branch);
-    free_statement_block(data->value.conditional->false_branch);
+    if (data->value.conditional->false_branch != NULL) {
+      free_statement_block(data->value.conditional->false_branch);
+    }
     free(data->value.conditional);
     break;
   case WhileStmt:
@@ -302,8 +306,19 @@ Statement *parse_if() {
   assert_token_type(next_token(), KEYWORD_THEN);
   line_cmp = Greater;
   StatementBlock *true_body = parse_statement_block();
-  assert_token_type(next_token(), KEYWORD_ELSE);
-  StatementBlock *false_body = parse_statement_block();
+  StatementBlock *false_body = NULL;
+  if (peek_token()->type == KEYWORD_ELSE) {
+    next_token();
+    if (peek_token()->type == KEYWORD_IF) {
+      StatementBlock *block = checked_malloc(sizeof(StatementBlock));
+      block->scope_id = 0;
+      block->eval_type = UnknownExpr;
+      block->statements = parse_if();
+      false_body = block;
+    } else {
+      false_body = parse_statement_block();
+    }
+  }
 
   Statement *stmt;
   Conditional *ifStmt;

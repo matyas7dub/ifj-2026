@@ -466,13 +466,16 @@ ExpressionType analyze_comp_binary(Expression *expr) {
     error_exit(ASSERTION_ERR);
   }
 
+  bool is_eq = false;
   switch (expr->kind) {
   case OpLt:
   case OpLte:
   case OpGt:
   case OpGte:
+    break;
   case OpEq:
   case OpNeq:
+    is_eq = true;
     break;
   default:
     error_exit(ASSERTION_ERR);
@@ -483,6 +486,11 @@ ExpressionType analyze_comp_binary(Expression *expr) {
 
   // lexical comparison between strings is also allowed
   if (type_a == StringExpr && type_b == StringExpr) {
+    return BooleanExpr;
+  }
+
+  // `==` and `!=` are allowed between any matching types
+  if (is_eq && type_a == type_b) {
     return BooleanExpr;
   }
 
@@ -609,11 +617,12 @@ bool returns_early(Statement *statement) {
   case WhileStmt: // body never has to run
     return returns_early(statement->next);
   case ConditionalStmt:
-    return (returns_early(
+    return returns_early(statement->next) ||
+           (returns_early(
                 statement->value.conditional->true_branch->statements) &&
-            returns_early(
-                statement->value.conditional->false_branch->statements)) ||
-           returns_early(statement->next);
+            (statement->value.conditional->false_branch == NULL ||
+             returns_early(
+                 statement->value.conditional->false_branch->statements)));
   case ReturnStmt:
     return true;
   }
@@ -716,12 +725,15 @@ ExpressionType analyze_statements(Statement *statement) {
       error_exit(TYPE_ERR);
     }
 
+    bool both_branches_unit = false;
     analyze_block(statement->value.conditional->true_branch, UnknownExpr, NULL);
-    analyze_block(statement->value.conditional->false_branch, UnknownExpr,
-                  NULL);
-    bool both_branches_unit =
-        statement->value.conditional->true_branch->eval_type == UnitExpr &&
-        statement->value.conditional->false_branch->eval_type == UnitExpr;
+    if (statement->value.conditional->false_branch != NULL) {
+      analyze_block(statement->value.conditional->false_branch, UnknownExpr,
+                    NULL);
+      both_branches_unit =
+          statement->value.conditional->true_branch->eval_type == UnitExpr &&
+          statement->value.conditional->false_branch->eval_type == UnitExpr;
+    }
 
     if (next != NULL) {
       return analyze_statements(next);

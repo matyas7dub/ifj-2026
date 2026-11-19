@@ -61,6 +61,10 @@ static FnDef readDoubleBuiltin = {
     .id = "readDouble",
     .return_type = DoubleExpr,
 };
+static FnDef readBooleanBuiltin = {
+    .id = "readBoolean",
+    .return_type = BooleanExpr,
+};
 static_param(toStrIntParam, "value", IntExpr, NULL);
 static FnDef toStrIntBuiltin = {
     .id = "toStr",
@@ -133,13 +137,13 @@ static FnDef chrBuiltin = {
 };
 
 static FnDef *builtins[] = {
-    &printIntBuiltin,     &printDoubleBuiltin,  &printStringBuiltin,
-    &printUnitBuiltin,    &printBooleanBuiltin, &readLineBuiltin,
-    &readIntBuiltin,      &readDoubleBuiltin,   &toStrIntBuiltin,
-    &toStrDoubleBuiltin,  &toStrStringBuiltin,  &toStrUnitBuiltin,
-    &toStrBooleanBuiltin, &toIntBuiltin,        &toDoubleBuiltin,
-    &strLengthBuiltin,    &subStrBuiltin,       &ordBuiltin,
-    &chrBuiltin};
+    &printIntBuiltin,  &printDoubleBuiltin,  &printStringBuiltin,
+    &printUnitBuiltin, &printBooleanBuiltin, &readLineBuiltin,
+    &readIntBuiltin,   &readDoubleBuiltin,   &readBooleanBuiltin,
+    &toStrIntBuiltin,  &toStrDoubleBuiltin,  &toStrStringBuiltin,
+    &toStrUnitBuiltin, &toStrBooleanBuiltin, &toIntBuiltin,
+    &toDoubleBuiltin,  &strLengthBuiltin,    &subStrBuiltin,
+    &ordBuiltin,       &chrBuiltin};
 
 #define BUILTIN_COUNT (sizeof(builtins) / sizeof(FnDef *))
 

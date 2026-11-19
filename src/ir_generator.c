@@ -444,7 +444,8 @@ static bool generate_conditional(IRProgram *ir, Conditional *conditional,
   IROperand false_result;
   bool false_terminated = false;
 
-  if (!ir_generate_statements(ir, conditional->false_branch->statements,
+  if (conditional->false_branch != NULL &&
+      !ir_generate_statements(ir, conditional->false_branch->statements,
                               &false_result, &false_terminated)) {
     return false;
   }
