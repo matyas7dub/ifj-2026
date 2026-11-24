@@ -1,76 +1,18 @@
 /*
- * Jednoduchy lexer pre IFJ26
+ * Lexikalna analyza pre IFJ26
  * Autor: xhankod00
- * Kompilacia: gcc main.c -Wall -Werror -o run
- * Spustenie: ./run code
  */
 
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-// Zoznam vsetkych moznych tokenov, ktore nas lexer zatial vie rozoznat
-typedef enum {
-  TOKEN_DEF,
-  TOKEN_DO,
-  TOKEN_DOUBLE,
-  TOKEN_ELSE,
-  TOKEN_IF,
-  TOKEN_IMPORT,
-  TOKEN_INT,
-  TOKEN_RETURN,
-  TOKEN_STRING,
-  TOKEN_THEN,
-  TOKEN_UNIT,
-  TOKEN_VAL,
-  TOKEN_VAR,
-  TOKEN_WHILE,
-  TOKEN_BOOLEAN,
-  TOKEN_CASE,
-  TOKEN_CLASS,
-  TOKEN_EXTENSION,
-  TOKEN_FOR,
-  TOKEN_LIST,
-  TOKEN_MATCH,
-  TOKEN_TYPE,
-  TOKEN_IDENTIFIER,
-  TOKEN_EOF,
-  TOKEN_GT,
-  TOKEN_GTE,
-  TOKEN_EQ,
-  TOKEN_ASSIGN,
-  TOKEN_OB,  // otvaracia zátvorka (
-  TOKEN_CB,  // zatvaracia zátvorka )
-  TOKEN_DD,  // dvojbodka :
-  TOKEN_AT,  // zavinac @
-  TOKEN_DOT, // bodka .
-  MINUS,
-  MULTIPLY,
-  STRING,
-  INT,
-  BOOLEAN,
-  DOUBLE
-} TokenType;
-
-// Pole nazvov tokenov kvoli vypisu (musi ist presne v takom poradi ako enum
-// hore!)
-const char *token_type_names[] = {
-    "TOKEN_DEF",    "TOKEN_DO",         "TOKEN_DOUBLE",
-    "TOKEN_ELSE",   "TOKEN_IF",         "TOKEN_IMPORT",
-    "TOKEN_INT",    "TOKEN_RETURN",     "TOKEN_STRING",
-    "TOKEN_THEN",   "TOKEN_UNIT",       "TOKEN_VAL",
-    "TOKEN_VAR",    "TOKEN_WHILE",      "TOKEN_BOOLEAN",
-    "TOKEN_CASE",   "TOKEN_CLASS",      "TOKEN_EXTENSION",
-    "TOKEN_FOR",    "TOKEN_LIST",       "TOKEN_MATCH",
-    "TOKEN_TYPE",   "TOKEN_IDENTIFIER", "TOKEN_EOF",
-    "TOKEN_GT",     "TOKEN_GTE",        "TOKEN_EQ",
-    "TOKEN_ASSIGN", "TOKEN_OB",         "TOKEN_CB",
-    "TOKEN_DD",     "TOKEN_AT",         "TOKEN_DOT",
-    "MINUS",        "MULTIPLY",         "STRING",
-    "INT",          "BOOLEAN",          "DOUBLE"};
 
 // Struktura pre mapovanie klucovych slov
 typedef struct {
@@ -79,57 +21,110 @@ typedef struct {
 } KeywordMap;
 
 // Tieto keywords musime kontrolovat ci to nie je len obycajny identifikator
-static const KeywordMap keywords[] = {{"def", TOKEN_DEF},
-                                      {"do", TOKEN_DO},
-                                      {"double", TOKEN_DOUBLE},
-                                      {"else", TOKEN_ELSE},
-                                      {"if", TOKEN_IF},
-                                      {"import", TOKEN_IMPORT},
-                                      {"int", TOKEN_INT},
-                                      {"return", TOKEN_RETURN},
-                                      {"string", TOKEN_STRING},
-                                      {"then", TOKEN_THEN},
-                                      {"Unit", TOKEN_UNIT},
-                                      {"val", TOKEN_VAL},
-                                      {"var", TOKEN_VAR},
-                                      {"while", TOKEN_WHILE},
-                                      {"boolean", TOKEN_BOOLEAN},
-                                      {"case", TOKEN_CASE},
-                                      {"class", TOKEN_CLASS},
-                                      {"extension", TOKEN_EXTENSION},
-                                      {"for", TOKEN_FOR},
-                                      {"list", TOKEN_LIST},
-                                      {"match", TOKEN_MATCH},
-                                      {"type", TOKEN_TYPE},
+static const KeywordMap keywords[] = {{"def", KEYWORD_DEF},
+                                      {"do", KEYWORD_DO},
+                                      {"else", KEYWORD_ELSE},
+                                      {"if", KEYWORD_IF},
+                                      {"import", KEYWORD_IMPORT},
+                                      {"return", KEYWORD_RETURN},
+                                      {"then", KEYWORD_THEN},
+                                      {"Unit", KEYWORD_UNIT},
+                                      {"val", KEYWORD_VAL},
+                                      {"var", KEYWORD_VAR},
+                                      {"while", KEYWORD_WHILE},
+                                      {"Boolean", KEYWORD_BOOLEAN},
+                                      {"case", KEYWORD_CASE},
+                                      {"class", KEYWORD_CLASS},
+                                      {"extension", KEYWORD_EXTENSION},
+                                      {"for", KEYWORD_FOR},
+                                      {"List", KEYWORD_LIST},
+                                      {"match", KEYWORD_MATCH},
+                                      {"type", KEYWORD_TYPE},
+                                      {"Int", KEYWORD_INT},
+                                      {"Double", KEYWORD_DOUBLE},
+                                      {"String", KEYWORD_STRING},
+                                      {"true", KEYWORD_TRUE},
+                                      {"false", KEYWORD_FALSE},
+                                      {"null", KEYWORD_NULL},
                                       {NULL, 0}};
 
-// Toto je struktura pre jeden token, ukladame tu aj riadok a stlpec kvoli
-// chybam
+#define MAX_INDENT_LEVEL 255
+
 typedef struct {
-  TokenType type;
-  char *attribute; // sem davame napriklad hodnotu cisla alebo text stringu
-  int line;
-  int column;
-} Token;
+  const char *data; // const char*, aby sme negarantovali, že sa string zmení
+  size_t lenght;
+  size_t index;
+} Buffer;
 
-// Pomocna funkcia na pekny vypis tokenu do konzoly
-void print_token(Token t) {
-  const char *type_name = "UNKNOWN";
-
-  // Safety check aby nam to nespadlo, keby daco
-  if (t.type >= 0 && (size_t)t.type < (sizeof(token_type_names) /
-                                       sizeof(token_type_names[0]))) {
-    type_name = token_type_names[t.type];
-  }
-
-  printf("Token [Type: %s", type_name);
-  if (t.attribute != NULL) {
-    printf(", Attribute: \"%s\"", t.attribute);
-  }
-  printf(", Line: %d, Col: %d]\n", t.line, t.column);
+// funkcia na inicializaciu bufferu zo String
+Buffer init_lexer_buffer(String *str) {
+  Buffer buffer;
+  buffer.data = str->data;
+  buffer.lenght = str->length;
+  buffer.index = 0;
+  return buffer;
 }
 
-// Pozrieme sa, ci prectene slovo nie je nahodou klucove slovo
+int lexer_getc(Buffer *buffer) {
+  if (buffer->index < buffer->lenght) {
+    return (unsigned char)buffer->data[buffer->index++];
+  } else {
+    return EOF;
+  }
+}
+
+void lexer_ungetc(Buffer *buffer, int c) {
+  if (c != EOF && buffer->index > 0) {
+    buffer->index--;
+  }
+}
+
+// struktura pre uchovananie level indentovania (pocet medzier na danom leveli)
+typedef struct {
+  int levels[MAX_INDENT_LEVEL];
+  int top;
+} Indents;
+
+// inicializacia indentovania
+void indent_stack_init(Indents *indents) {
+  indents->top = 0;
+  indents->levels[0] = 0;
+}
+
+// zvetsenie indentu na dany pocet medzier
+void indent_increase(Indents *indents, int level) {
+  if (indents->top + 1 < MAX_INDENT_LEVEL) {
+    indents->top++;
+    indents->levels[indents->top] = level;
+  } else {
+    fprintf(stderr, "Chyba: prekroceny maximalny level indentu!\n");
+    error_exit(INTERNAL_ERR);
+  }
+}
+
+// zmensenie indentu
+void indent_decrease(Indents *indents) {
+  if (indents->top > 0) {
+    indents->top--;
+  } else {
+    fprintf(stderr, "Chyba: pokus o zmensenie indentu pod 0!\n");
+    error_exit(INTERNAL_ERR);
+  }
+}
+
+// ziskanie aktualneho indentu (pocet medzier)
+int indent_current_level(Indents *indents) {
+  return indents->levels[indents->top];
+}
+
+// Globalny zasobnik indentov pre prave skenovany vstup
+static Indents g_indents;
+static bool g_indents_initialized = false;
+static int g_pending_dedents = 0;
+static bool g_foundIndent = true;
+static int g_spaceCount = 0;
+
+// Pozrieme sa, ci precitane slovo nie je nahodou klucove slovo
 TokenType resolve_keyword(const char *lexeme) {
   int i = 0;
   while (keywords[i].keyword != NULL) {
@@ -138,98 +133,46 @@ TokenType resolve_keyword(const char *lexeme) {
     }
     i++;
   }
-  // Ked to nie je klucove slovo, je to obycajny identifikator (napr. nazov
-  // premennej)
   return TOKEN_IDENTIFIER;
 }
 
-// Funkcia na precitanie celeho slova/identifikatora zo suboru
-char *read_identifier(FILE *file, int first_char, int *current_column) {
+// Funkcia na precitanie celeho slova/identifikatora zo vstupu
+char *read_identifier(int first_char, int *current_column,
+                      Buffer *buffer_stream) {
   int capacity = 16;
   int length = 0;
 
-  // Alokujeme si pamiatku na zaciatok
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
-    printf("Chyba: nepodarilo sa alokovat pamat!\n");
-    exit(1);
+    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
+    error_exit(INTERNAL_ERR);
   }
 
   buffer[length++] = (char)first_char;
-
+  bool isNumber = (first_char >= '0' && first_char <= '9');
   int c;
-  while ((c = getc(file)) != EOF) {
+  while ((c = lexer_getc(buffer_stream)) != EOF) {
     (*current_column)++;
 
-    // Ak to uz nie je pismeno, cislo ani podtrznik, tak koncime slovo
-    if (!isalnum(c) && c != '_') {
-      ungetc(c, file); // vratime ten znak spat do suboru
+    bool isExpSign = isNumber && (c == '+' || c == '-') &&
+                     (buffer[length - 1] == 'e' || buffer[length - 1] == 'E');
+
+    if (!(isalnum(c) || c == '_' || (isNumber && c == '.') || isExpSign)) {
+      lexer_ungetc(buffer_stream, c);
       (*current_column)--;
       break;
     }
 
-    // Realokacia ak je buffer prilis maly
-    if (length + 1 >= capacity) {
-      capacity = capacity * 2;
-      char *new_buffer = realloc(buffer, capacity * sizeof(char));
-      if (new_buffer == NULL) {
-        printf("Chyba pri realokacii pamate!\n");
-        free(buffer);
-        exit(1);
-      }
-      buffer = new_buffer;
-    }
-    buffer[length++] = (char)c;
-  }
-
-  buffer[length] = '\0'; // zakoncenie retazca v C
-  return buffer;
-}
-
-// Funkcia na citanie textoveho retazca v úvodzovkách
-char *read_string(FILE *file, int *current_line, int *current_column) {
-  int capacity = 32;
-  int length = 0;
-
-  char *buffer = malloc(capacity * sizeof(char));
-  if (buffer == NULL) {
-    printf("Chyba pamate pri stringu!\n");
-    exit(1);
-  }
-
-  int c;
-  while ((c = getc(file)) != EOF) {
-    (*current_column)++;
-
-    // Ked narazime na novy riadok, musim si to tiez posunut
-    if (c == '\n') {
-      (*current_line)++;
-      *current_column = 1;
-    }
-
-    // Ked najdeme druhu uvodzovku, tak sme skoncili
-    if (c == '"') {
-      break;
-    }
-
-    // Zatykac na escape sekvencie (zatial len \n)
-    if (c == '\\') {
-      int next = getc(file);
-      (*current_column)++;
-      if (next == EOF) {
-        break;
-      }
-      if (next == 'n') {
-        c = '\n'; // nahradime backslash+n za realny newline
-      }
+    if (isNumber && isalpha(c) && c != 'e' && c != 'E') {
+      isNumber = false;
     }
 
     if (length + 1 >= capacity) {
       capacity = capacity * 2;
       char *new_buffer = realloc(buffer, capacity * sizeof(char));
       if (new_buffer == NULL) {
-        free(buffer);
-        exit(1);
+        fprintf(stderr, "Chyba pri realokacii pamate!\n");
+        error_exit(INTERNAL_ERR);
       }
       buffer = new_buffer;
     }
@@ -240,214 +183,780 @@ char *read_string(FILE *file, int *current_line, int *current_column) {
   return buffer;
 }
 
-// Hlavna funkcia ktora vracia jeden token po druhom
-int get_token(Token *token, FILE *file, int *current_line,
-              int *current_column) {
-  int c;
+static int hex_value(int c) {
+  if (c >= '0' && c <= '9')
+    return c - '0';
+  if (c >= 'a' && c <= 'f')
+    return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F')
+    return c - 'A' + 10;
+  return -1;
+}
 
-  while ((c = getc(file)) != EOF) {
+// Funkcia na citanie textoveho retazca v úvodzovkách
+char *read_string(int *current_line, int *current_column,
+                  Buffer *buffer_stream) {
+  int capacity = 32;
+  int length = 0;
+  bool foundEnd = false;
+
+  char *buffer = malloc(capacity * sizeof(char));
+  if (buffer == NULL) {
+    fprintf(stderr, "Chyba pamate pri stringu!\n");
+    error_exit(INTERNAL_ERR);
+  }
+
+  int c;
+  while ((c = lexer_getc(buffer_stream)) != EOF) {
     (*current_column)++;
 
-    // Osetrenie noveho riadku
     if (c == '\n') {
-      *current_column = 1;
+      error_exit(LEX_ERR);
+    }
+
+    if (c == '"') {
+      foundEnd = true;
+      break;
+    }
+
+    if (c == '\\') {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      switch (next) {
+      case 'n':
+        c = '\n';
+        break;
+      case '"':
+        c = '\"';
+        break;
+      case '\\':
+        c = '\\';
+        break;
+      case 'r':
+        c = '\r';
+        break;
+      case 't':
+        c = '\t';
+        break;
+      case 'x': {
+        int h1 = lexer_getc(buffer_stream);
+        (*current_column)++;
+        int h2 = lexer_getc(buffer_stream);
+        (*current_column)++;
+        int v1 = hex_value(h1);
+        int v2 = hex_value(h2);
+        if (v1 < 0 || v2 < 0) {
+          fprintf(stderr,
+                  "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
+                  *current_line);
+          error_exit(LEX_ERR);
+        }
+        c = (char)(v1 * 16 + v2);
+        break;
+      }
+      default:
+        error_exit(LEX_ERR);
+      }
+    }
+
+    if (length + 1 >= capacity) {
+      capacity = capacity * 2;
+      char *new_buffer = realloc(buffer, capacity * sizeof(char));
+      if (new_buffer == NULL) {
+        error_exit(INTERNAL_ERR);
+      }
+      buffer = new_buffer;
+    }
+    buffer[length++] = (char)c;
+  }
+
+  if (!foundEnd) {
+    error_exit(LEX_ERR);
+  }
+
+  buffer[length] = '\0';
+  return buffer;
+}
+
+// Funkcia na citanie viacriadkoveho textoveho retazca """  """
+char *read_multiline_string(int *current_line, int *current_column,
+                            Buffer *buffer_stream) {
+  int capacity = 32;
+  int length = 0;
+  int quote_run = 0;
+
+  char *buffer = malloc(capacity * sizeof(char));
+  if (buffer == NULL) {
+    fprintf(stderr, "Chyba pamate pri stringu!\n");
+    error_exit(INTERNAL_ERR);
+  }
+
+  int c;
+  while ((c = lexer_getc(buffer_stream)) != EOF) {
+    (*current_column)++;
+
+    if (c == '\n') {
       (*current_line)++;
+      *current_column = 1;
+    }
+
+    if (c == '"') {
+      quote_run++;
+      if (quote_run == 3) {
+        buffer[length] = '\0';
+        return buffer;
+      }
       continue;
     }
 
-    // Ignorujemebie biele miesta (medzery, tabulatory)
+    while (quote_run > 0) {
+      if (length + 1 >= capacity) {
+        capacity = capacity * 2;
+        char *new_buffer = realloc(buffer, capacity * sizeof(char));
+        if (new_buffer == NULL) {
+          fprintf(stderr, "Chyba pri realokacii pamate!\n");
+          error_exit(INTERNAL_ERR);
+        }
+        buffer = new_buffer;
+      }
+      buffer[length++] = '"';
+      quote_run--;
+    }
+    buffer[length++] = (char)c;
+  }
+
+  fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
+  error_exit(LEX_ERR);
+}
+
+// Hlavna funkcia ktora vracia jeden token po druhom
+void get_token(Token *token, int *current_line, int *current_column,
+               Buffer *buffer_stream) {
+  int c;
+
+  if (!g_indents_initialized) {
+    indent_stack_init(&g_indents);
+    g_indents_initialized = true;
+  }
+
+  if (g_pending_dedents > 0) {
+    g_pending_dedents--;
+    token->type = DEDENT;
+    token->attribute = NULL;
+    token->line = *current_line;
+    token->column = 0;
+    return;
+  }
+
+  while ((c = lexer_getc(buffer_stream)) != EOF) {
+    (*current_column)++;
+
+    if (c == '\n') {
+      *current_column = 1;
+      (*current_line)++;
+      g_foundIndent = true;
+      g_spaceCount = 0;
+      continue;
+    }
+
+    if (c == '\t') {
+      error_exit(LEX_ERR);
+    }
+
+    if (g_foundIndent && c == ' ') {
+      g_spaceCount++;
+      continue;
+    }
+
+    if (g_foundIndent) {
+      g_foundIndent = false;
+      lexer_ungetc(buffer_stream, c);
+      (*current_column)--;
+
+      int current_level = indent_current_level(&g_indents);
+      if (g_spaceCount > current_level) {
+        indent_increase(&g_indents, g_spaceCount);
+        token->type = INDENT;
+        token->attribute = NULL;
+        token->line = *current_line;
+        token->column = g_spaceCount;
+        return;
+      } else if (g_spaceCount < current_level) {
+        int needed = 0;
+        while (g_indents.top - needed > 0 &&
+               g_indents.levels[g_indents.top - needed] > g_spaceCount) {
+          needed++;
+        }
+        for (int i = 0; i < needed; i++) {
+          indent_decrease(&g_indents);
+        }
+        if (indent_current_level(&g_indents) != g_spaceCount) {
+          fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
+                  *current_line);
+          error_exit(LEX_ERR);
+        }
+        g_pending_dedents = needed - 1;
+        token->type = DEDENT;
+        token->attribute = NULL;
+        token->line = *current_line;
+        token->column = g_spaceCount;
+        return;
+      }
+      continue;
+    }
+
     if (isspace(c)) {
       continue;
     }
 
-    // Zapamatame si kde tento token zacal
     int token_line = *current_line;
-    int token_column = *current_column - 1;
+    int token_indent = *current_column - 1;
 
-    // Ked zacina uvodzovka, je to string
     if (c == '"') {
-      char *lexeme = read_string(file, current_line, current_column);
-      token->type = STRING;
+      bool multiline = false;
+      int next1 = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next1 == '"') {
+        int next2 = lexer_getc(buffer_stream);
+        (*current_column)++;
+        if (next2 == '"') {
+          multiline = true;
+        } else {
+          lexer_ungetc(buffer_stream, next2);
+          (*current_column)--;
+        }
+      }
+
+      char *lexeme;
+      if (multiline) {
+        lexeme =
+            read_multiline_string(current_line, current_column, buffer_stream);
+      } else {
+        lexer_ungetc(buffer_stream, next1);
+        (*current_column)--;
+        lexeme = read_string(current_line, current_column, buffer_stream);
+      }
+      token->type = LITERAL_STRING;
       token->line = token_line;
-      token->column = token_column;
+      token->column = token_indent;
       token->attribute = lexeme;
-      return 1;
+      return;
     }
 
-    // Kontrola komentárov (zacinaju s //)
     if (c == '/') {
-      int next = getc(file);
+      int next = lexer_getc(buffer_stream);
       (*current_column)++;
+
       if (next == '/') {
         int comment_c;
-        // Citame az kym nepride novy riadok alebo koniec suboru
-        while ((comment_c = getc(file)) != '\n' && comment_c != EOF) {
+        while ((comment_c = lexer_getc(buffer_stream)) != '\n' &&
+               comment_c != EOF) {
           (*current_column)++;
         }
         if (comment_c == '\n') {
           (*current_line)++;
           *current_column = 1;
+          g_foundIndent = true;
+          g_spaceCount = 0;
         }
-        continue; // preskocime cely komentar a ideme dalej
+        continue;
       }
-      ungetc(next, file);
+
+      if (next == '*') {
+        int depth = 1;
+        bool hasNewline = false;
+        int prev = 0;
+        int cc;
+        while (depth > 0 && (cc = lexer_getc(buffer_stream)) != EOF) {
+          (*current_column)++;
+          if (cc == '\n') {
+            hasNewline = true;
+            (*current_line)++;
+            *current_column = 1;
+          }
+          if (prev == '*' && cc == '/') {
+            depth--;
+            cc = 0;
+          } else if (prev == '/' && cc == '*') {
+            depth++;
+            cc = 0;
+          }
+          prev = cc;
+        }
+        if (depth > 0) {
+          fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
+                  token_line);
+          error_exit(LEX_ERR);
+        }
+        if (hasNewline) {
+          int rest;
+          while ((rest = lexer_getc(buffer_stream)) != '\n' && rest != EOF) {
+            (*current_column)++;
+            if (rest == '\t' || !isspace(rest)) {
+              fprintf(stderr, "Chyba po komentari na riadku %d!\n",
+                      *current_line);
+              error_exit(LEX_ERR);
+            }
+          }
+          if (rest == '\n') {
+            (*current_line)++;
+            *current_column = 1;
+            g_foundIndent = true;
+            g_spaceCount = 0;
+          }
+          continue;
+        }
+        continue;
+      }
+
+      lexer_ungetc(buffer_stream, next);
       (*current_column)--;
+      token->type = SYMBOL_DIVIDE;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     }
 
-    // Ak to zacina pismenom alebo podtrzikom, je to bud klucove slovo alebo
-    // identifikator
+    if (c == 'i') {
+      static const char import_suffix[] = "mport ifj26.*";
+      size_t start_index = buffer_stream->index;
+      int start_column = *current_column;
+      size_t i = 0;
+
+      while (import_suffix[i] != '\0') {
+        int next = lexer_getc(buffer_stream);
+        (*current_column)++;
+        if (next != import_suffix[i]) {
+          break;
+        }
+        i++;
+      }
+
+      if (import_suffix[i] == '\0') {
+        token->type = SYMBOL_IMPORT_IFJ26;
+        token->attribute = NULL;
+        token->line = token_line;
+        token->column = token_indent;
+        return;
+      }
+
+      buffer_stream->index = start_index;
+      *current_column = start_column;
+    }
+
     if (isalpha(c) || c == '_') {
-      char *lexeme = read_identifier(file, c, current_column);
+      char *lexeme = read_identifier(c, current_column, buffer_stream);
       token->type = resolve_keyword(lexeme);
       token->line = token_line;
-      token->column = token_column;
+      token->column = token_indent;
 
       if (token->type == TOKEN_IDENTIFIER) {
-        token->attribute = lexeme; // Ulozime len ak je to ozaj premenna/funkcia
+        token->attribute = lexeme;
       } else {
-        free(lexeme); // Klucove slova nepotrebuju attribute v pamati
+        free(lexeme);
         token->attribute = NULL;
       }
-      return 1;
+      return;
     }
 
-    // Ak to zacina cislom, zatial to beriem ako obycajny INT
     if (c >= '0' && c <= '9') {
-      char *lexeme = read_identifier(file, c, current_column);
-      token->type = INT;
+      char *lexeme = read_identifier(c, current_column, buffer_stream);
+      bool isDouble = strchr(lexeme, '.') != NULL ||
+                      strchr(lexeme, 'e') != NULL ||
+                      strchr(lexeme, 'E') != NULL;
+      token->type = isDouble ? LITERAL_DOUBLE : LITERAL_INT;
       token->line = token_line;
-      token->column = token_column;
+      token->column = token_indent;
       token->attribute = lexeme;
-      return 1;
+      if (!isDouble) {
+        char *end = NULL;
+        errno = 0;
+        long value = strtol(lexeme, &end, 10);
+        if (end == lexeme || *end != '\0' || errno == ERANGE ||
+            value > INT_MAX) {
+          fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
+                  token_line);
+          error_exit(LEX_ERR);
+        }
+      } else {
+        char *end = NULL;
+        errno = 0;
+        strtod(lexeme, &end);
+        if (end == lexeme || *end != '\0' || errno == ERANGE) {
+          fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
+                  token_line);
+          error_exit(LEX_ERR);
+        }
+      }
+      return;
     }
 
-    // Tu riesime vsetky ostatne symboly cez switch
     switch (c) {
     case '>': {
-      int next = getc(file);
+      int next = lexer_getc(buffer_stream);
       (*current_column)++;
       if (next == '=') {
-        token->type = TOKEN_GTE; // vacsie alebo rovne >=
+        token->type = SYMBOL_GREATER_OR_EQUAL;
       } else {
-        ungetc(next, file);
+        lexer_ungetc(buffer_stream, next);
         (*current_column)--;
-        token->type = TOKEN_GT; // iba vacsie >
+        token->type = SYMBOL_GREATER;
       }
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
+    }
+    case '<': {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next == '=') {
+        token->type = SYMBOL_LESS_OR_EQUAL;
+      } else {
+        lexer_ungetc(buffer_stream, next);
+        (*current_column)--;
+        token->type = SYMBOL_LESS;
+      }
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     }
     case '=': {
-      int next = getc(file);
+      int next = lexer_getc(buffer_stream);
       (*current_column)++;
       if (next == '=') {
-        token->type = TOKEN_EQ; // porovnanie ==
+        token->type = SYMBOL_EQUALS;
       } else {
-        ungetc(next, file);
+        lexer_ungetc(buffer_stream, next);
         (*current_column)--;
-        token->type = TOKEN_ASSIGN; // priradenie =
+        token->type = SYMBOL_ASSIGN;
       }
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
     }
     case '(':
-      token->type = TOKEN_OB;
+      token->type = SYMBOL_OPENING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
     case ')':
-      token->type = TOKEN_CB;
+      token->type = SYMBOL_CLOSING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
+    case '{':
+      token->type = SYMBOL_OPENING_COMPLEX_BRACKET;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
+    case '}':
+      token->type = SYMBOL_CLOSING_COMPLEX_BRACKET;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     case ':':
-      token->type = TOKEN_DD;
+      token->type = SYMBOL_DOUBLE_DOTS;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
+    case ';':
+      token->type = SYMBOL_SEMICOLON;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     case '*':
-      token->type = MULTIPLY;
+      token->type = SYMBOL_MULTIPLY;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
+    case '+':
+      token->type = SYMBOL_PLUS;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     case '-':
-      token->type = MINUS;
+      token->type = SYMBOL_MINUS;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
     case '.':
-      token->type = TOKEN_DOT;
+      token->type = SYMBOL_DOT;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
-    case '@':
-      token->type = TOKEN_AT;
+      token->column = token_indent;
+      return;
+    case ',':
+      token->type = SYMBOL_COMMA;
       token->attribute = NULL;
       token->line = token_line;
-      token->column = token_column;
-      return 1;
+      token->column = token_indent;
+      return;
+    case '@': {
+      const char *word = "main";
+      for (int w = 0; word[w] != '\0'; w++) {
+        int ch = lexer_getc(buffer_stream);
+        (*current_column)++;
+        if (ch != word[w]) {
+          fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n", token_line);
+          error_exit(LEX_ERR);
+        }
+      }
+      token->type = TOKEN_MAIN;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
+    }
+    case '!': {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next == '=') {
+        token->type = SYMBOL_NOT_EQUALS;
+      } else {
+        lexer_ungetc(buffer_stream, next);
+        (*current_column)--;
+        token->type = SYMBOL_NOT;
+      }
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
+    }
+    case '&': {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next != '&') {
+        fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n", token_line);
+        error_exit(LEX_ERR);
+      }
+      token->type = SYMBOL_AND;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
+    }
+    case '|': {
+      int next = lexer_getc(buffer_stream);
+      (*current_column)++;
+      if (next != '|') {
+        fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n", token_line);
+        error_exit(LEX_ERR);
+      }
+      token->type = SYMBOL_OR;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
+    }
     default:
-      // Ked najdeme daco divne, zatial to len ignorujeme (alebo by sme mali
-      // hodit error)
-      break;
+      error_exit(LEX_ERR);
     }
   }
 
-  // Ked uz nie je co citat, vratime EOF token
+  if (g_indents.top > 0 || g_pending_dedents > 0) {
+    if (g_pending_dedents > 0) {
+      g_pending_dedents--;
+    } else {
+      indent_decrease(&g_indents);
+    }
+    token->type = DEDENT;
+    token->attribute = NULL;
+    token->line = *current_line;
+    token->column = 0;
+    return;
+  }
+
   token->type = TOKEN_EOF;
   token->attribute = NULL;
   token->line = *current_line;
   token->column = *current_column;
-  return 0;
+  return;
 }
 
-// Main funkcia odkial sa to cele spusta
-int main(int argc, char *argv[]) {
-  FILE *file = stdin;
-
-  // Skontrolujeme ci nam clovek zadal subor ako argument
-  if (argc > 1) {
-    file = fopen(argv[1], "r");
-    if (file == NULL) {
-      printf("Chyba: Nepodarilo sa otvorit subor %s\n", argv[1]);
-      return 1;
-    }
-  } else {
-    printf("Pouzi to prosim takto: %s <nazov_suboru>\n", argv[0]);
-    return 1;
+static void free_tokens_internal(void *data) {
+  Tokens *tokens = (Tokens *)data;
+  for (uint32_t i = 0; i < tokens->length; i++) {
+    free(tokens->arrayPtr[i].attribute);
   }
+  free(tokens->arrayPtr);
+  tokens->arrayPtr = NULL;
+  tokens->length = 0;
+}
 
+void free_tokens(Tokens *tokens) { free_tokens_internal(tokens); }
+
+// Funkcia get_tokens teraz prijima napr. nacitany buffer/string
+Tokens get_tokens(String *input_string) {
   int current_line = 1;
   int current_column = 1;
   Token t;
 
-  // Cyklus ktory tahá tokeny zo suboru kym neskonci
-  while (get_token(&t, file, &current_line, &current_column)) {
-    print_token(t);
+  Buffer buffer_stream = init_lexer_buffer(input_string);
 
-    // Netreba zabudnut uvolnit pamat z atributu, ak nejaka bola alokovana
-    if (t.attribute != NULL) {
-      free(t.attribute);
+  Tokens tokens;
+  tokens.capacity = 256;
+  tokens.length = 0;
+  tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
+  if (tokens.arrayPtr == NULL) {
+    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
+    error_exit(INTERNAL_ERR);
+  };
+
+  while (true) {
+    get_token(&t, &current_line, &current_column, &buffer_stream);
+    tokens.arrayPtr[tokens.length] = t;
+    tokens.length++;
+    if (tokens.length + 1 >= tokens.capacity) {
+      tokens.capacity = tokens.capacity * 2;
+      Token *new_buffer =
+          realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
+      if (new_buffer == NULL) {
+        fprintf(stderr, "Chyba pri realokacii pamate!\n");
+        error_exit(INTERNAL_ERR);
+      }
+      tokens.arrayPtr = new_buffer;
     }
 
     if (t.type == TOKEN_EOF) {
       break;
     }
   }
+  return tokens;
+}
 
-  // Na konci nezabudneme zatvorit subor
-  if (file != stdin) {
-    fclose(file);
+char *stringify_token(TokenType type) {
+  switch (type) {
+  case KEYWORD_DEF:
+    return "`def`";
+  case KEYWORD_DO:
+    return "`do`";
+  case KEYWORD_ELSE:
+    return "`else`";
+  case KEYWORD_IF:
+    return "`if`";
+  case KEYWORD_IMPORT:
+    return "`import`";
+  case KEYWORD_RETURN:
+    return "`return`";
+  case KEYWORD_THEN:
+    return "`then`";
+  case KEYWORD_UNIT:
+    return "`Unit`";
+  case KEYWORD_VAL:
+    return "`val`";
+  case KEYWORD_VAR:
+    return "`var`";
+  case KEYWORD_WHILE:
+    return "`while`";
+  case KEYWORD_BOOLEAN:
+    return "`Boolean`";
+  case KEYWORD_CASE:
+    return "`case`";
+  case KEYWORD_CLASS:
+    return "`class`";
+  case KEYWORD_EXTENSION:
+    return "`extension`";
+  case KEYWORD_FOR:
+    return "`for`";
+  case KEYWORD_LIST:
+    return "`List`";
+  case KEYWORD_MATCH:
+    return "`match`";
+  case KEYWORD_TYPE:
+    return "`type`";
+  case KEYWORD_INT:
+    return "`Int`";
+  case KEYWORD_DOUBLE:
+    return "`Double`";
+  case KEYWORD_STRING:
+    return "`String`";
+  case KEYWORD_TRUE:
+    return "`true`";
+  case KEYWORD_FALSE:
+    return "`false`";
+  case KEYWORD_NULL:
+    return "`null`";
+
+  case SYMBOL_MINUS:
+    return "`-`";
+  case SYMBOL_MULTIPLY:
+    return "`*`";
+  case SYMBOL_PLUS:
+    return "`+`";
+  case SYMBOL_DIVIDE:
+    return "`/`";
+  case SYMBOL_EQUALS:
+    return "`==`";
+  case SYMBOL_NOT_EQUALS:
+    return "`!=`";
+  case SYMBOL_NOT:
+    return "`!`";
+  case SYMBOL_AND:
+    return "`&&`";
+  case SYMBOL_OR:
+    return "`||`";
+  case SYMBOL_GREATER:
+    return "`>`";
+  case SYMBOL_LESS:
+    return "`<`";
+  case SYMBOL_GREATER_OR_EQUAL:
+    return "`>=`";
+  case SYMBOL_LESS_OR_EQUAL:
+    return "`<=`";
+  case SYMBOL_ASSIGN:
+    return "`=`";
+  case SYMBOL_OPENING_ROUND_BRACKET:
+    return "`(`";
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+    return "`)`";
+  case SYMBOL_OPENING_COMPLEX_BRACKET:
+    return "`{`";
+  case SYMBOL_CLOSING_COMPLEX_BRACKET:
+    return "`}`";
+  case SYMBOL_DOUBLE_DOTS:
+    return "`:`";
+  case SYMBOL_SEMICOLON:
+    return "`;`";
+  case SYMBOL_DOT:
+    return "`.`";
+  case SYMBOL_COMMA:
+    return "`,`";
+  case SYMBOL_IMPORT_IFJ26:
+    return "`import ifj26.*`";
+
+  case LITERAL_STRING:
+    return "string";
+  case LITERAL_INT:
+    return "int";
+  case LITERAL_BOOLEAN:
+    return "boolean";
+  case LITERAL_DOUBLE:
+    return "double";
+
+  case TOKEN_IDENTIFIER:
+    return "identifier";
+  case TOKEN_MAIN:
+    return "`@main`";
+  case TOKEN_EOF:
+    return "EOF";
+  case INDENT:
+    return "indent";
+  case DEDENT:
+    return "dedent";
   }
 
-  return 0;
+  return "unknown";
 }
