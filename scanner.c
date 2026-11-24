@@ -4,6 +4,7 @@
  */
 
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -97,7 +98,7 @@ void indent_increase(Indents *indents, int level) {
     indents->levels[indents->top] = level;
   } else {
     fprintf(stderr, "Chyba: prekroceny maximalny level indentu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 }
 
@@ -107,7 +108,7 @@ void indent_decrease(Indents *indents) {
     indents->top--;
   } else {
     fprintf(stderr, "Chyba: pokus o zmensenie indentu pod 0!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 }
 
@@ -144,7 +145,7 @@ char *read_identifier(int first_char, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   buffer[length++] = (char)first_char;
@@ -171,7 +172,7 @@ char *read_identifier(int first_char, int *current_column,
       char *new_buffer = realloc(buffer, capacity * sizeof(char));
       if (new_buffer == NULL) {
         fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       buffer = new_buffer;
     }
@@ -202,7 +203,7 @@ char *read_string(int *current_line, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba pamate pri stringu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   int c;
@@ -210,7 +211,7 @@ char *read_string(int *current_line, int *current_column,
     (*current_column)++;
 
     if (c == '\n') {
-      exit(1);
+      error_exit(LEX_ERR);
     }
 
     if (c == '"') {
@@ -248,13 +249,13 @@ char *read_string(int *current_line, int *current_column,
           fprintf(stderr,
                   "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
                   *current_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         c = (char)(v1 * 16 + v2);
         break;
       }
       default:
-        exit(1);
+        error_exit(LEX_ERR);
       }
     }
 
@@ -262,7 +263,7 @@ char *read_string(int *current_line, int *current_column,
       capacity = capacity * 2;
       char *new_buffer = realloc(buffer, capacity * sizeof(char));
       if (new_buffer == NULL) {
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       buffer = new_buffer;
     }
@@ -270,7 +271,7 @@ char *read_string(int *current_line, int *current_column,
   }
 
   if (!foundEnd) {
-    exit(1);
+    error_exit(LEX_ERR);
   }
 
   buffer[length] = '\0';
@@ -287,7 +288,7 @@ char *read_multiline_string(int *current_line, int *current_column,
   char *buffer = malloc(capacity * sizeof(char));
   if (buffer == NULL) {
     fprintf(stderr, "Chyba pamate pri stringu!\n");
-    exit(99);
+    error_exit(INTERNAL_ERR);
   }
 
   int c;
@@ -314,7 +315,7 @@ char *read_multiline_string(int *current_line, int *current_column,
         char *new_buffer = realloc(buffer, capacity * sizeof(char));
         if (new_buffer == NULL) {
           fprintf(stderr, "Chyba pri realokacii pamate!\n");
-          exit(99);
+          error_exit(INTERNAL_ERR);
         }
         buffer = new_buffer;
       }
@@ -325,12 +326,12 @@ char *read_multiline_string(int *current_line, int *current_column,
   }
 
   fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
-  exit(1);
+  error_exit(LEX_ERR);
 }
 
 // Hlavna funkcia ktora vracia jeden token po druhom
-int get_token(Token *token, int *current_line, int *current_column,
-              Buffer *buffer_stream) {
+void get_token(Token *token, int *current_line, int *current_column,
+               Buffer *buffer_stream) {
   int c;
 
   if (!g_indents_initialized) {
@@ -344,7 +345,7 @@ int get_token(Token *token, int *current_line, int *current_column,
     token->attribute = NULL;
     token->line = *current_line;
     token->column = 0;
-    return 1;
+    return;
   }
 
   while ((c = lexer_getc(buffer_stream)) != EOF) {
@@ -359,7 +360,7 @@ int get_token(Token *token, int *current_line, int *current_column,
     }
 
     if (c == '\t') {
-      exit(1);
+      error_exit(LEX_ERR);
     }
 
     if (g_foundIndent && c == ' ') {
@@ -379,7 +380,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         token->attribute = NULL;
         token->line = *current_line;
         token->column = g_spaceCount;
-        return 1;
+        return;
       } else if (g_spaceCount < current_level) {
         int needed = 0;
         while (g_indents.top - needed > 0 &&
@@ -392,14 +393,14 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (indent_current_level(&g_indents) != g_spaceCount) {
           fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
                   *current_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         g_pending_dedents = needed - 1;
         token->type = DEDENT;
         token->attribute = NULL;
         token->line = *current_line;
         token->column = g_spaceCount;
-        return 1;
+        return;
       }
       continue;
     }
@@ -439,7 +440,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->line = token_line;
       token->column = token_indent;
       token->attribute = lexeme;
-      return 1;
+      return;
     }
 
     if (c == '/') {
@@ -485,7 +486,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (depth > 0) {
           fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
         if (hasNewline) {
           int rest;
@@ -494,7 +495,7 @@ int get_token(Token *token, int *current_line, int *current_column,
             if (rest == '\t' || !isspace(rest)) {
               fprintf(stderr, "Chyba po komentari na riadku %d!\n",
                       *current_line);
-              exit(1);
+              error_exit(LEX_ERR);
             }
           }
           if (rest == '\n') {
@@ -514,7 +515,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
 
     if (c == 'i') {
@@ -537,7 +538,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         token->attribute = NULL;
         token->line = token_line;
         token->column = token_indent;
-        return 1;
+        return;
       }
 
       buffer_stream->index = start_index;
@@ -556,7 +557,7 @@ int get_token(Token *token, int *current_line, int *current_column,
         free(lexeme);
         token->attribute = NULL;
       }
-      return 1;
+      return;
     }
 
     if (c >= '0' && c <= '9') {
@@ -576,7 +577,7 @@ int get_token(Token *token, int *current_line, int *current_column,
             value > INT_MAX) {
           fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       } else {
         char *end = NULL;
@@ -585,10 +586,10 @@ int get_token(Token *token, int *current_line, int *current_column,
         if (end == lexeme || *end != '\0' || errno == ERANGE) {
           fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
                   token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       }
-      return 1;
+      return;
     }
 
     switch (c) {
@@ -605,7 +606,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '<': {
       int next = lexer_getc(buffer_stream);
@@ -620,7 +621,7 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '=': {
       int next = lexer_getc(buffer_stream);
@@ -635,68 +636,74 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '(':
       token->type = SYMBOL_OPENING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ')':
       token->type = SYMBOL_CLOSING_ROUND_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '{':
       token->type = SYMBOL_OPENING_COMPLEX_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '}':
       token->type = SYMBOL_CLOSING_COMPLEX_BRACKET;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ':':
       token->type = SYMBOL_DOUBLE_DOTS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case ';':
       token->type = SYMBOL_SEMICOLON;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '*':
       token->type = SYMBOL_MULTIPLY;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '+':
       token->type = SYMBOL_PLUS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '-':
       token->type = SYMBOL_MINUS;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     case '.':
       token->type = SYMBOL_DOT;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
+    case ',':
+      token->type = SYMBOL_COMMA;
+      token->attribute = NULL;
+      token->line = token_line;
+      token->column = token_indent;
+      return;
     case '@': {
       const char *word = "main";
       for (int w = 0; word[w] != '\0'; w++) {
@@ -704,14 +711,14 @@ int get_token(Token *token, int *current_line, int *current_column,
         (*current_column)++;
         if (ch != word[w]) {
           fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n", token_line);
-          exit(1);
+          error_exit(LEX_ERR);
         }
       }
       token->type = TOKEN_MAIN;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '!': {
       int next = lexer_getc(buffer_stream);
@@ -726,36 +733,36 @@ int get_token(Token *token, int *current_line, int *current_column,
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '&': {
       int next = lexer_getc(buffer_stream);
       (*current_column)++;
       if (next != '&') {
         fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n", token_line);
-        exit(1);
+        error_exit(LEX_ERR);
       }
       token->type = SYMBOL_AND;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     case '|': {
       int next = lexer_getc(buffer_stream);
       (*current_column)++;
       if (next != '|') {
         fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n", token_line);
-        exit(1);
+        error_exit(LEX_ERR);
       }
       token->type = SYMBOL_OR;
       token->attribute = NULL;
       token->line = token_line;
       token->column = token_indent;
-      return 1;
+      return;
     }
     default:
-      exit(1);
+      error_exit(LEX_ERR);
     }
   }
 
@@ -769,14 +776,14 @@ int get_token(Token *token, int *current_line, int *current_column,
     token->attribute = NULL;
     token->line = *current_line;
     token->column = 0;
-    return 1;
+    return;
   }
 
   token->type = TOKEN_EOF;
   token->attribute = NULL;
   token->line = *current_line;
   token->column = *current_column;
-  return 0;
+  return;
 }
 
 static void free_tokens_internal(void *data) {
@@ -805,10 +812,11 @@ Tokens get_tokens(String *input_string) {
   tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
   if (tokens.arrayPtr == NULL) {
     fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    exit(99);
-  }
+    error_exit(INTERNAL_ERR);
+  };
 
-  while (get_token(&t, &current_line, &current_column, &buffer_stream)) {
+  while (true) {
+    get_token(&t, &current_line, &current_column, &buffer_stream);
     tokens.arrayPtr[tokens.length] = t;
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
@@ -817,7 +825,7 @@ Tokens get_tokens(String *input_string) {
           realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
       if (new_buffer == NULL) {
         fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        exit(99);
+        error_exit(INTERNAL_ERR);
       }
       tokens.arrayPtr = new_buffer;
     }
@@ -827,4 +835,128 @@ Tokens get_tokens(String *input_string) {
     }
   }
   return tokens;
+}
+
+char *stringify_token(TokenType type) {
+  switch (type) {
+  case KEYWORD_DEF:
+    return "`def`";
+  case KEYWORD_DO:
+    return "`do`";
+  case KEYWORD_ELSE:
+    return "`else`";
+  case KEYWORD_IF:
+    return "`if`";
+  case KEYWORD_IMPORT:
+    return "`import`";
+  case KEYWORD_RETURN:
+    return "`return`";
+  case KEYWORD_THEN:
+    return "`then`";
+  case KEYWORD_UNIT:
+    return "`Unit`";
+  case KEYWORD_VAL:
+    return "`val`";
+  case KEYWORD_VAR:
+    return "`var`";
+  case KEYWORD_WHILE:
+    return "`while`";
+  case KEYWORD_BOOLEAN:
+    return "`Boolean`";
+  case KEYWORD_CASE:
+    return "`case`";
+  case KEYWORD_CLASS:
+    return "`class`";
+  case KEYWORD_EXTENSION:
+    return "`extension`";
+  case KEYWORD_FOR:
+    return "`for`";
+  case KEYWORD_LIST:
+    return "`List`";
+  case KEYWORD_MATCH:
+    return "`match`";
+  case KEYWORD_TYPE:
+    return "`type`";
+  case KEYWORD_INT:
+    return "`Int`";
+  case KEYWORD_DOUBLE:
+    return "`Double`";
+  case KEYWORD_STRING:
+    return "`String`";
+  case KEYWORD_TRUE:
+    return "`true`";
+  case KEYWORD_FALSE:
+    return "`false`";
+  case KEYWORD_NULL:
+    return "`null`";
+
+  case SYMBOL_MINUS:
+    return "`-`";
+  case SYMBOL_MULTIPLY:
+    return "`*`";
+  case SYMBOL_PLUS:
+    return "`+`";
+  case SYMBOL_DIVIDE:
+    return "`/`";
+  case SYMBOL_EQUALS:
+    return "`==`";
+  case SYMBOL_NOT_EQUALS:
+    return "`!=`";
+  case SYMBOL_NOT:
+    return "`!`";
+  case SYMBOL_AND:
+    return "`&&`";
+  case SYMBOL_OR:
+    return "`||`";
+  case SYMBOL_GREATER:
+    return "`>`";
+  case SYMBOL_LESS:
+    return "`<`";
+  case SYMBOL_GREATER_OR_EQUAL:
+    return "`>=`";
+  case SYMBOL_LESS_OR_EQUAL:
+    return "`<=`";
+  case SYMBOL_ASSIGN:
+    return "`=`";
+  case SYMBOL_OPENING_ROUND_BRACKET:
+    return "`(`";
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+    return "`)`";
+  case SYMBOL_OPENING_COMPLEX_BRACKET:
+    return "`{`";
+  case SYMBOL_CLOSING_COMPLEX_BRACKET:
+    return "`}`";
+  case SYMBOL_DOUBLE_DOTS:
+    return "`:`";
+  case SYMBOL_SEMICOLON:
+    return "`;`";
+  case SYMBOL_DOT:
+    return "`.`";
+  case SYMBOL_COMMA:
+    return "`,`";
+  case SYMBOL_IMPORT_IFJ26:
+    return "`import ifj26.*`";
+
+  case LITERAL_STRING:
+    return "string";
+  case LITERAL_INT:
+    return "int";
+  case LITERAL_BOOLEAN:
+    return "boolean";
+  case LITERAL_DOUBLE:
+    return "double";
+
+  case TOKEN_IDENTIFIER:
+    return "identifier";
+  case TOKEN_MAIN:
+    return "`@main`";
+  case TOKEN_EOF:
+    return "EOF";
+  case INDENT:
+    return "indent";
+  case DEDENT:
+    return "dedent";
+  }
+
+  return "unknown";
 }

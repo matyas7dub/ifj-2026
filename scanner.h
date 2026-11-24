@@ -56,6 +56,7 @@ typedef enum {
   SYMBOL_DOUBLE_DOTS,             // :
   SYMBOL_SEMICOLON,               // ;
   SYMBOL_DOT,                     // .
+  SYMBOL_COMMA,                   // ,
   SYMBOL_IMPORT_IFJ26,            // import ifj26.*
 
   // LITERALS
@@ -89,5 +90,7 @@ Tokens get_tokens(String *input_string);
 
 // Bezpecne uvolni cele pole tokenov vratane ich atributov
 void free_tokens(Tokens *tokens);
+
+char *stringify_token(TokenType type);
 
 #endif // IFJ_2026_SCANNER_H

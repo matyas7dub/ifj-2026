@@ -1,8 +1,7 @@
 // Autor: xhankod00
 #include <stdio.h>
-#include <stdlib.h>
 
-#include "input.h"
+#include "parser.h"
 #include "scanner.h"
 
 int main() {
@@ -18,8 +17,10 @@ int main() {
 
   Tokens tokens = get_tokens(&input_string);
 
+  Program *program_tree = parse_program(tokens.arrayPtr, tokens.length);
   free_tokens(&tokens);
-  string_free(&input_string);
 
+  free_program(program_tree);
+  string_free(&input_string);
   return 0;
 }
