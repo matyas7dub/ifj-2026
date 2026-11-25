@@ -3,8 +3,8 @@
  * Author: xhankod00
  */
 
-#include "error.h"
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -72,6 +72,7 @@ typedef struct {
   int pending_dedents;
   bool found_indent;
   int space_count;
+  bool line_has_token;
   char *lexeme;
   size_t lenght;
   size_t capacity;
@@ -281,39 +282,143 @@ static int hex_value(int c) {
 static void finish_identifier(LexicalData *data) {
   char *lexeme = lexeme_take(data);
   TokenType type = resolve_keyword(lexeme);
-  if (type == TOKEN_IDENTIFIER) {
-    lexer_accept(data, type, lexeme);
+  if (type == TOKEN_IDENTIFIER || type == KEYWORD_NULL) {
+    lexer_accept(data, TOKEN_IDENTIFIER, lexeme);
   } else {
     free(lexeme);
     lexer_accept(data, type, NULL);
   }
 }
 
+static void number_error(LexicalData *data, bool is_double) {
+  if (is_double) {
+    fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
+            data->token_line);
+  } else {
+    fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
+            data->token_line);
+  }
+  error_exit(LEX_ERR);
+}
+
 static void finish_number(LexicalData *data) {
   char *lexeme = lexeme_take(data);
+  size_t length = strlen(lexeme);
   bool is_double = strchr(lexeme, '.') != NULL || strchr(lexeme, 'e') != NULL ||
-                   strchr(lexeme, 'E') != NULL;
+                   strchr(lexeme, 'E') != NULL || lexeme[length - 1] == 'd' ||
+                   lexeme[length - 1] == 'D';
+  size_t suffix_length = 0;
 
+  if (is_double && (lexeme[length - 1] == 'd' || lexeme[length - 1] == 'D')) {
+    suffix_length = 1;
+  }
+
+  // Check the number before converting it. Underscores are only separators.
+  size_t digits_before_dot = 0;
+  size_t digits_after_dot = 0;
+  size_t exponent_digits = 0;
+  bool after_dot = false;
+  bool in_exponent = false;
+  bool exponent_sign = false;
+  bool previous_underscore = false;
+
+  for (size_t i = 0; i < length - suffix_length; i++) {
+    char c = lexeme[i];
+    if (c == '_') {
+      if (i == 0 || previous_underscore || i + 1 == length - suffix_length ||
+          !isdigit((unsigned char)lexeme[i - 1]) ||
+          !isdigit((unsigned char)lexeme[i + 1])) {
+        number_error(data, is_double);
+      }
+      previous_underscore = true;
+      continue;
+    }
+    previous_underscore = false;
+
+    if (isdigit((unsigned char)c)) {
+      if (in_exponent) {
+        exponent_digits++;
+      } else if (after_dot) {
+        digits_after_dot++;
+      } else {
+        digits_before_dot++;
+      }
+      continue;
+    }
+
+    if (c == '.' && !after_dot && !in_exponent && digits_before_dot > 0) {
+      after_dot = true;
+      continue;
+    }
+
+    if ((c == 'e' || c == 'E') && !in_exponent &&
+        (digits_before_dot > 0 || digits_after_dot > 0)) {
+      in_exponent = true;
+      continue;
+    }
+
+    if ((c == '+' || c == '-') && in_exponent && !exponent_sign &&
+        exponent_digits == 0 &&
+        (lexeme[i - 1] == 'e' || lexeme[i - 1] == 'E')) {
+      exponent_sign = true;
+      continue;
+    }
+
+    number_error(data, is_double);
+  }
+
+  if (digits_before_dot == 0 || (after_dot && digits_after_dot == 0) ||
+      (in_exponent && exponent_digits == 0) ||
+      (!is_double && digits_before_dot > 1 && lexeme[0] == '0')) {
+    number_error(data, is_double);
+  }
+
+  // strtol does not accept separators. Remove them in place for integers.
   if (!is_double) {
+    size_t write_index = 0;
+    for (size_t read_index = 0; read_index < length; read_index++) {
+      if (lexeme[read_index] != '_') {
+        lexeme[write_index++] = lexeme[read_index];
+      }
+    }
+    lexeme[write_index] = '\0';
+
     char *end = NULL;
     errno = 0;
     long value = strtol(lexeme, &end, 10);
     if (end == lexeme || *end != '\0' || errno == ERANGE || value > INT_MAX) {
-      fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
-              data->token_line);
-      error_exit(LEX_ERR);
+      free(lexeme);
+      number_error(data, false);
     }
-  } else {
-    char *end = NULL;
-    errno = 0;
-    strtod(lexeme, &end);
-    if (end == lexeme || *end != '\0' || errno == ERANGE) {
-      fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
-              data->token_line);
-      error_exit(LEX_ERR);
+    lexer_accept(data, LITERAL_INT, lexeme);
+    return;
+  }
+
+  // strtod does not accept separators or the d/D suffix.
+  char *normalized = malloc(length + 1);
+  if (normalized == NULL) {
+    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
+    error_exit(INTERNAL_ERR);
+  }
+  size_t normalized_length = 0;
+  for (size_t i = 0; i < length - suffix_length; i++) {
+    if (lexeme[i] != '_') {
+      normalized[normalized_length++] = lexeme[i];
     }
   }
-  lexer_accept(data, is_double ? LITERAL_DOUBLE : LITERAL_INT, lexeme);
+  normalized[normalized_length] = '\0';
+
+  char *end = NULL;
+  errno = 0;
+  strtod(normalized, &end);
+  if (end == normalized || *end != '\0' || errno == ERANGE) {
+    free(normalized);
+    free(lexeme);
+    number_error(data, true);
+  }
+
+  free(normalized);
+  lexer_accept(data, LITERAL_DOUBLE, lexeme);
 }
 
 // Main function that returns one token at a time
@@ -347,8 +452,14 @@ static void get_token(LexicalData *data, Token *token) {
       }
       if (data->found_indent) {
         data->found_indent = false;
-        lexer_push_back(data, c);
-        data->state = INDENT_STATE;
+        if (c == '/') {
+          data->token_line = data->current_line;
+          data->token_column = data->current_column - 1;
+          data->state = SLASH;
+        } else {
+          lexer_push_back(data, c);
+          data->state = INDENT_STATE;
+        }
         break;
       }
       if (isspace(c)) {
@@ -444,6 +555,7 @@ static void get_token(LexicalData *data, Token *token) {
       int current_level = indent_current_level(&data->indents);
       if (data->space_count > current_level) {
         indent_increase(&data->indents, data->space_count);
+        data->line_has_token = true;
         lexer_accept_at(data, INDENT, NULL, data->current_line,
                         data->space_count);
       } else if (data->space_count < current_level) {
@@ -462,9 +574,11 @@ static void get_token(LexicalData *data, Token *token) {
           error_exit(LEX_ERR);
         }
         data->pending_dedents = needed - 1;
+        data->line_has_token = true;
         lexer_accept_at(data, DEDENT, NULL, data->current_line,
                         data->space_count);
       } else {
+        data->line_has_token = true;
         data->state = START;
       }
       break;
@@ -645,6 +759,7 @@ static void get_token(LexicalData *data, Token *token) {
       int c = lexer_next(data);
       if (c == '\n') {
         lexer_begin_line(data);
+        data->line_has_token = false;
         data->state = START;
       } else if (c == EOF) {
         data->state = END_OF_FILE;
@@ -684,7 +799,11 @@ static void get_token(LexicalData *data, Token *token) {
     }
 
     case BLOCK_END:
-      data->state = data->has_newline_comment ? BLOCK_TRAILING : START;
+      if (data->has_newline_comment && !data->line_has_token) {
+        data->state = BLOCK_TRAILING;
+      } else {
+        data->state = START;
+      }
       break;
 
     case BLOCK_TRAILING: {
@@ -693,6 +812,7 @@ static void get_token(LexicalData *data, Token *token) {
         data->state = END_OF_FILE;
       } else if (c == '\n') {
         lexer_begin_line(data);
+        data->line_has_token = false;
         data->state = START;
       } else if (c == '\t' || !isspace(c)) {
         fprintf(stderr, "Chyba po komentari na riadku %d!\n",
@@ -840,6 +960,7 @@ Tokens get_tokens(String *input_string) {
   lexical_data.current_line = 1;
   lexical_data.current_column = 1;
   lexical_data.found_indent = true;
+  lexical_data.line_has_token = false;
   lexical_data.state = START;
   indent_stack_init(&lexical_data.indents);
 
@@ -855,6 +976,9 @@ Tokens get_tokens(String *input_string) {
   while (true) {
     Token t;
     get_token(&lexical_data, &t);
+    if (t.type != INDENT && t.type != DEDENT && t.type != TOKEN_EOF) {
+      lexical_data.line_has_token = true;
+    }
     tokens.arrayPtr[tokens.length] = t;
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
