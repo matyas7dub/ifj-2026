@@ -1,6 +1,6 @@
 /*
 - Projekt: IFJ26
-- Autor: xlapkam00
+- Autor: xlapkam00 & xhankod00
  */
 
 #include "codegen.h"
@@ -13,182 +13,226 @@
 
 static unsigned helper_id = 0;
 
-static const char *builtins = "\nLABEL print\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "DEFVAR LF@%type\n"
-                              "TYPE LF@%type LF@%arg0\n"
-                              "JUMPIFEQ $print_nil LF@%type string@nil\n"
-                              "WRITE LF@%arg0\n"
-                              "JUMP $print_end\n"
-                              "LABEL $print_nil\n"
-                              "WRITE string@\\040\\041\n"
-                              "LABEL $print_end\n"
-                              "MOVE LF@%retval nil@nil\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+static const char *builtins =
+    "\nLABEL $printInt\n"
+    "LABEL $printDouble\n"
+    "LABEL $printString\n"
+    "LABEL $printUnit\n"
+    "LABEL $printBoolean\n"
+    "LABEL print\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%type\n"
+    "TYPE LF@%type LF@%arg0\n"
+    "JUMPIFEQ $print_nil LF@%type string@nil\n"
+    "WRITE LF@%arg0\n"
+    "JUMP $print_end\n"
+    "LABEL $print_nil\n"
+    "WRITE string@\\040\\041\n"
+    "LABEL $print_end\n"
+    "MOVE LF@%retval nil@nil\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL readLine\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "READ LF@%retval string\n"
-                              "JUMPIFNEQ $readLine_end LF@%retval nil@nil\n"
-                              "MOVE LF@%retval string@\\040\\041\n"
-                              "LABEL $readLine_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL readLine\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "READ LF@%retval string\n"
+    "JUMPIFNEQ $readLine_end LF@%retval nil@nil\n"
+    "MOVE LF@%retval string@\\040\\041\n"
+    "LABEL $readLine_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL readInt\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "READ LF@%retval int\n"
-                              "JUMPIFNEQ $readInt_end LF@%retval nil@nil\n"
-                              "MOVE LF@%retval int@0\n"
-                              "LABEL $readInt_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL readInt\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "READ LF@%retval int\n"
+    "JUMPIFNEQ $readInt_end LF@%retval nil@nil\n"
+    "MOVE LF@%retval int@0\n"
+    "LABEL $readInt_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL readDouble\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "READ LF@%retval float\n"
-                              "JUMPIFNEQ $readDouble_end LF@%retval nil@nil\n"
-                              "MOVE LF@%retval float@0x0p+0\n"
-                              "LABEL $readDouble_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL readDouble\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "READ LF@%retval float\n"
+    "JUMPIFNEQ $readDouble_end LF@%retval nil@nil\n"
+    "MOVE LF@%retval float@0x0p+0\n"
+    "LABEL $readDouble_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL toStr\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "DEFVAR LF@%type\n"
-                              "TYPE LF@%type LF@%arg0\n"
-                              "JUMPIFEQ $toStr_int LF@%type string@int\n"
-                              "JUMPIFEQ $toStr_flt LF@%type string@float\n"
-                              "JUMPIFEQ $toStr_str LF@%type string@string\n"
-                              "JUMPIFEQ $toStr_bol LF@%type string@bool\n"
-                              "MOVE LF@%retval string@()\n"
-                              "JUMP $toStr_end\n"
-                              "LABEL $toStr_int\n"
-                              "INT2STR LF@%retval LF@%arg0\n"
-                              "JUMP $toStr_end\n"
-                              "LABEL $toStr_flt\n"
-                              "FLOAT2STR LF@%retval LF@%arg0\n"
-                              "JUMP $toStr_end\n"
-                              "LABEL $toStr_str\n"
-                              "MOVE LF@%retval LF@%arg0\n"
-                              "JUMP $toStr_end\n"
-                              "LABEL $toStr_bol\n"
-                              "MOVE LF@%retval string@false\n"
-                              "JUMPIFNEQ $toStr_end LF@%arg0 bool@true\n"
-                              "MOVE LF@%retval string@true\n"
-                              "LABEL $toStr_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL readBoolean\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "READ LF@%retval bool\n"
+    "JUMPIFNEQ $readBoolean_end LF@%retval nil@nil\n"
+    "MOVE LF@%retval bool@false\n"
+    "LABEL $readBoolean_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL toInt\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "DEFVAR LF@%type\n"
-                              "TYPE LF@%type LF@%arg0\n"
-                              "JUMPIFEQ $toInt_already LF@%type string@int\n"
-                              "FLOAT2INT LF@%retval LF@%arg0\n"
-                              "JUMP $toInt_end\n"
-                              "LABEL $toInt_already\n"
-                              "MOVE LF@%retval LF@%arg0\n"
-                              "LABEL $toInt_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL $toStrInt\n"
+    "LABEL $toStrDouble\n"
+    "LABEL $toStrString\n"
+    "LABEL $toStrUnit\n"
+    "LABEL $toStrBoolean\n"
+    "LABEL toStr\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%type\n"
+    "TYPE LF@%type LF@%arg0\n"
+    "JUMPIFEQ $toStr_int LF@%type string@int\n"
+    "JUMPIFEQ $toStr_flt LF@%type string@float\n"
+    "JUMPIFEQ $toStr_str LF@%type string@string\n"
+    "JUMPIFEQ $toStr_bol LF@%type string@bool\n"
+    "MOVE LF@%retval string@()\n"
+    "JUMP $toStr_end\n"
+    "LABEL $toStr_int\n"
+    "INT2STR LF@%retval LF@%arg0\n"
+    "JUMP $toStr_end\n"
+    "LABEL $toStr_flt\n"
+    "FLOAT2STR LF@%retval LF@%arg0\n"
+    "JUMP $toStr_end\n"
+    "LABEL $toStr_str\n"
+    "MOVE LF@%retval LF@%arg0\n"
+    "JUMP $toStr_end\n"
+    "LABEL $toStr_bol\n"
+    "MOVE LF@%retval string@false\n"
+    "JUMPIFNEQ $toStr_end LF@%arg0 bool@true\n"
+    "MOVE LF@%retval string@true\n"
+    "LABEL $toStr_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL strLength\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "STRLEN LF@%retval LF@%arg0\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL $toDouble\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%type\n"
+    "TYPE LF@%type LF@%arg0\n"
+    "JUMPIFEQ $toDouble_already LF@%type string@float\n"
+    "INT2FLOAT LF@%retval LF@%arg0\n"
+    "JUMP $toDouble_end\n"
+    "LABEL $toDouble_already\n"
+    "MOVE LF@%retval LF@%arg0\n"
+    "LABEL $toDouble_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL subStr\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "DEFVAR LF@%len\n"
-                              "DEFVAR LF@%cond\n"
-                              "DEFVAR LF@%i\n"
-                              "DEFVAR LF@%ch\n"
-                              "STRLEN LF@%len LF@%arg0\n"
-                              "LT LF@%cond LF@%arg1 int@0\n"
-                              "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
-                              "LT LF@%cond LF@%arg2 int@0\n"
-                              "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
-                              "GT LF@%cond LF@%arg1 LF@%arg2\n"
-                              "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
-                              "LT LF@%cond LF@%arg1 LF@%len\n"
-                              "JUMPIFEQ $subStr_err LF@%cond bool@false\n"
-                              "GT LF@%cond LF@%arg2 LF@%len\n"
-                              "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
-                              "MOVE LF@%retval string@\n"
-                              "MOVE LF@%i LF@%arg1\n"
-                              "LABEL $subStr_loop\n"
-                              "LT LF@%cond LF@%i LF@%arg2\n"
-                              "JUMPIFEQ $subStr_end LF@%cond bool@false\n"
-                              "GETCHAR LF@%ch LF@%arg0 LF@%i\n"
-                              "CONCAT LF@%retval LF@%retval LF@%ch\n"
-                              "ADD LF@%i LF@%i int@1\n"
-                              "JUMP $subStr_loop\n"
-                              "LABEL $subStr_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
-                              "LABEL $subStr_err\n"
-                              "EXIT int@40\n"
+    "\nLABEL toInt\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%type\n"
+    "TYPE LF@%type LF@%arg0\n"
+    "JUMPIFEQ $toInt_already LF@%type string@int\n"
+    "FLOAT2INT LF@%retval LF@%arg0\n"
+    "JUMP $toInt_end\n"
+    "LABEL $toInt_already\n"
+    "MOVE LF@%retval LF@%arg0\n"
+    "LABEL $toInt_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL ord\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "DEFVAR LF@%len\n"
-                              "DEFVAR LF@%cond\n"
-                              "STRLEN LF@%len LF@%arg0\n"
-                              "LT LF@%cond LF@%arg1 int@0\n"
-                              "JUMPIFEQ $ord_bad LF@%cond bool@true\n"
-                              "LT LF@%cond LF@%arg1 LF@%len\n"
-                              "JUMPIFEQ $ord_bad LF@%cond bool@false\n"
-                              "STRI2INT LF@%retval LF@%arg0 LF@%arg1\n"
-                              "JUMP $ord_end\n"
-                              "LABEL $ord_bad\n"
-                              "MOVE LF@%retval int@-1\n"
-                              "LABEL $ord_end\n"
-                              "POPFRAME\n"
-                              "RETURN\n"
+    "\nLABEL strLength\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "STRLEN LF@%retval LF@%arg0\n"
+    "POPFRAME\n"
+    "RETURN\n"
 
-                              "\nLABEL chr\n"
-                              "PUSHFRAME\n"
-                              "DEFVAR LF@%retval\n"
-                              "INT2CHAR LF@%retval LF@%arg0\n"
-                              "POPFRAME\n"
-                              "RETURN\n";
+    "\nLABEL subStr\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%len\n"
+    "DEFVAR LF@%cond\n"
+    "DEFVAR LF@%i\n"
+    "DEFVAR LF@%ch\n"
+    "STRLEN LF@%len LF@%arg0\n"
+    "LT LF@%cond LF@%arg1 int@0\n"
+    "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
+    "LT LF@%cond LF@%arg2 int@0\n"
+    "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
+    "GT LF@%cond LF@%arg1 LF@%arg2\n"
+    "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
+    "LT LF@%cond LF@%arg1 LF@%len\n"
+    "JUMPIFEQ $subStr_err LF@%cond bool@false\n"
+    "GT LF@%cond LF@%arg2 LF@%len\n"
+    "JUMPIFEQ $subStr_err LF@%cond bool@true\n"
+    "MOVE LF@%retval string@\n"
+    "MOVE LF@%i LF@%arg1\n"
+    "LABEL $subStr_loop\n"
+    "LT LF@%cond LF@%i LF@%arg2\n"
+    "JUMPIFEQ $subStr_end LF@%cond bool@false\n"
+    "GETCHAR LF@%ch LF@%arg0 LF@%i\n"
+    "CONCAT LF@%retval LF@%retval LF@%ch\n"
+    "ADD LF@%i LF@%i int@1\n"
+    "JUMP $subStr_loop\n"
+    "LABEL $subStr_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
+    "LABEL $subStr_err\n"
+    "EXIT int@40\n"
+
+    "\nLABEL ord\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "DEFVAR LF@%len\n"
+    "DEFVAR LF@%cond\n"
+    "STRLEN LF@%len LF@%arg0\n"
+    "LT LF@%cond LF@%arg1 int@0\n"
+    "JUMPIFEQ $ord_bad LF@%cond bool@true\n"
+    "LT LF@%cond LF@%arg1 LF@%len\n"
+    "JUMPIFEQ $ord_bad LF@%cond bool@false\n"
+    "STRI2INT LF@%retval LF@%arg0 LF@%arg1\n"
+    "JUMP $ord_end\n"
+    "LABEL $ord_bad\n"
+    "MOVE LF@%retval int@-1\n"
+    "LABEL $ord_end\n"
+    "POPFRAME\n"
+    "RETURN\n"
+
+    "\nLABEL chr\n"
+    "PUSHFRAME\n"
+    "DEFVAR LF@%retval\n"
+    "INT2CHAR LF@%retval LF@%arg0\n"
+    "POPFRAME\n"
+    "RETURN\n";
 
 static void translate_string_operand(const char *str, size_t size,
                                      char *output) {
-  if (size == 0) {
+  if (output == NULL || size == 0) {
     return;
   }
 
-  size_t i = 0;
-  const char *prefix = "string@";
-  while (prefix[i] != '\0' && i < size - 1) {
-    output[i] = prefix[i];
-    i++;
+  int prefix_written = snprintf(output, size, "string@");
+  if (prefix_written < 0) {
+    output[0] = '\0';
+    return;
   }
-  output[i] = '\0';
+
+  size_t i = (size_t)prefix_written;
+  if (i >= size) {
+    output[size - 1] = '\0';
+    return;
+  }
 
   if (str == NULL) {
     return;
   }
 
-  while (*str != '\0' && i < size - 4) {
+  while (*str != '\0' && i < size - 1) {
     unsigned char a = (unsigned char)*str;
     if (a <= 32 || a == 35 || a == 40 || a == 41 || a == 92) {
+      if (size - i <= 4) {
+        break;
+      }
       int written = snprintf(output + i, size - i, "\\%03d", a);
-      if (written > 0) {
+      if (written > 0 && (size_t)written < size - i) {
         i += (size_t)written;
+      } else {
+        break;
       }
     } else {
       output[i] = (char)a;
@@ -236,7 +280,6 @@ static void translate_operand(const IROperand *operand, size_t size,
              operand->value.bool_value ? "true" : "false");
     break;
   case IR_OPERAND_UNIT:
-  case IR_OPERAND_NIL:
     snprintf(output, size, "nil@nil");
     break;
   case IR_OPERAND_LABEL:
