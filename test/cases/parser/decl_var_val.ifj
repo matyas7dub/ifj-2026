@@ -1,0 +1,10 @@
+import ifj26.*
+
+def f(): Unit =
+ var a = 1
+ val b = 2.5
+ var c: Int = 3
+ val d: Double = 1.5
+ var e: String = "hello world"
+ var t = true
+ var n = null

@@ -1,0 +1,2 @@
+func hello() -> String
+  expr (StringLiteral hi mom)

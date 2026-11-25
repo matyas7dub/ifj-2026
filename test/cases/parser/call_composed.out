@@ -1,0 +1,8 @@
+func double(x: Int) -> Int
+  return (BinaryMul (*) (IdentifierExpression x) (IntegerLiteral 2))
+func f() -> Int
+  var a = (BinaryAdd (+) (IntegerLiteral 1) (BinaryMul (*) (FnCall double (IntegerLiteral 2)) (IntegerLiteral 3)))
+  var b = (UnaryNeg (-) (FnCall double (IntegerLiteral 1)))
+  var c = (BinaryMul (*) (BinaryAdd (+) (FnCall double (IntegerLiteral 1)) (IntegerLiteral 2)) (IntegerLiteral 3))
+  var d = (OpLt (<) (FnCall double (IntegerLiteral 1)) (FnCall double (IntegerLiteral 2)))
+  return (IdentifierExpression a)

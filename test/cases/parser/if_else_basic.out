@@ -1,0 +1,10 @@
+func sign(x: Int) -> Int
+  if (OpLt (<) (IdentifierExpression x) (IntegerLiteral 0))
+    return (UnaryNeg (-) (IntegerLiteral 1))
+  else
+    return (IntegerLiteral 1)
+func run() -> Unit
+  if (OpLt (<) (IntegerLiteral 1) (IntegerLiteral 2))
+    var msg = (StringLiteral lt)
+  else
+    var msg = (StringLiteral ge)

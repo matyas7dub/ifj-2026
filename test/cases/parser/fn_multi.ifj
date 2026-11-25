@@ -1,0 +1,11 @@
+import ifj26.*
+
+def a(): Int =
+ return 1
+
+def b(): Int =
+ return 2
+
+@main
+def run(): Unit =
+ return

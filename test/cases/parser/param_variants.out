@@ -1,0 +1,6 @@
+func no_params() -> Int
+  return (IntegerLiteral 1)
+func one(a: Int) -> Int
+  return (IdentifierExpression a)
+func many(a: Int, b: Double, c: String, d: Unit) -> Unit
+  return (no expression)

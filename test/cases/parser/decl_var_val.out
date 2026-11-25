@@ -1,0 +1,8 @@
+func f() -> Unit
+  var a = (IntegerLiteral 1)
+  val b = (DoubleLiteral 2.5)
+  var c: Int = (IntegerLiteral 3)
+  val d: Double = (DoubleLiteral 1.5)
+  var e: String = (StringLiteral hello world)
+  var t = (BoolLiteral true)
+  var n = (UnitLiteral null)

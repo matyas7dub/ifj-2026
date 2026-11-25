@@ -1,0 +1,2 @@
+func f(foo: Int, bar: String) -> Unit
+  var hello = (StringLiteral world)
