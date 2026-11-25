@@ -1,0 +1,4 @@
+import ifj26.*
+
+def f(x: Int): Unit =
+  if x < 1 then return

@@ -1,0 +1,4 @@
+import ifj26.*
+
+def f(x: Int): Unit =
+  while x < 1 do return

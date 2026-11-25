@@ -1,0 +1,11 @@
+import ifj26.*
+
+def inner(a: Int): Int =
+ return a
+
+def outer(a: Int, b: Int): Int =
+ return a
+
+def f(): Unit =
+ var x = outer(inner(1), 2)
+ var y = outer(outer(1, 2), outer(3, 4))

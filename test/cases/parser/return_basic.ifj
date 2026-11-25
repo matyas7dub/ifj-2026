@@ -1,0 +1,10 @@
+import ifj26.*
+
+def no_value(): Unit =
+ return
+
+def value(): Int =
+ return 42
+
+def eq_test(): String =
+ return "a" + "b"

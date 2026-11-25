@@ -1,20 +1,33 @@
 CC     = gcc
 CFLAGS = -Wall -Wextra -std=gnu11
-FORMAT = clang-format
 
-SOURCES = main.c scanner.c scanner.h input.c input.h error.c error.h parser.c parser.h stack.c stack.h expression.c expression.h bvs.c bvs.h
+SOURCES = $(wildcard src/*.c)
 TARGET  = ifj-compiler
 
-.PHONY: format clean
+BUILD_DIR   = test/build
+DRIVER_SRCS = $(wildcard test/drivers/*_driver.c)
+DRIVERS     = $(patsubst test/drivers/%.c,$(BUILD_DIR)/%,$(DRIVER_SRCS))
 
-build: $(SOURCES)
-	$(CC) $(CFLAGS) $(SOURCES) -o $(TARGET)
+.PHONY: debug format clean test drivers
 
-debug: $(SOURCES)
-	$(CC) $(CFLAGS) -g -D DEBUG $(SOURCES) -o $(TARGET)
+$(TARGET): main.c $(SOURCES)
+	$(CC) $(CFLAGS) main.c $(SOURCES) -o $(TARGET)
+	mkdir -p $(BUILD_DIR)
+	cp $(TARGET) $(BUILD_DIR)/$(TARGET)
+
+drivers: $(TARGET) $(DRIVERS)
+$(BUILD_DIR)/%: test/drivers/%.c $(SOURCES)
+	$(CC) $(CFLAGS) -I src $< $(SOURCES) -o $@
+
+debug: main.c $(SOURCES)
+	$(CC) $(CFLAGS) -g -D DEBUG main.c $(SOURCES) -o $(TARGET)
 
 format:
-	$(FORMAT) -i $(SOURCES)
+	clang-format -i main.c $(SOURCES) $(wildcard src/*.h) $(DRIVER_SRCS)
 
 clean:
-	rm -f $(TARGET)
+	rm -rf $(TARGET) .cache compile_commands.json
+	$(MAKE) -C test clean
+
+test: drivers
+	$(MAKE) -C test

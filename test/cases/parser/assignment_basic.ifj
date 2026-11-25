@@ -1,0 +1,6 @@
+import ifj26.*
+
+def f(): Unit =
+ var x = 1
+ x = 2
+ x = x

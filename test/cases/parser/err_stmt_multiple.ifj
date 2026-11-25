@@ -1,0 +1,4 @@
+import ifj26.*
+
+def f(): Unit =
+  var foo = "bar" val funny = 67

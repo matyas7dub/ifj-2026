@@ -1,0 +1,5 @@
+func f() -> Unit
+  if (OpLt (<) (IntegerLiteral 1) (IntegerLiteral 2))
+    expr (StringLiteral something)
+  else
+    expr (UnitLiteral ?)

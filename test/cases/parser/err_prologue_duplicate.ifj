@@ -1,0 +1,5 @@
+import ifj26.*
+import ifj26.*
+
+def f(): Unit =
+  var a = 42

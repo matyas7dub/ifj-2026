@@ -1,0 +1,7 @@
+import ifj26.*
+
+def f(
+  foo: Int,
+  bar: String,
+): Unit =
+  var hello = "world"

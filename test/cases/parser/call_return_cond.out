@@ -1,0 +1,7 @@
+func get() -> Int
+  return (IntegerLiteral 1)
+func f() -> Int
+  if (OpLt (<) (FnCall get) (IntegerLiteral 2))
+    return (FnCall get)
+  else
+    return (IntegerLiteral 3)

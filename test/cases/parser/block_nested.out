@@ -1,0 +1,7 @@
+func f(x: Int) -> Unit
+  if (OpLt (<) (IdentifierExpression x) (IntegerLiteral 1))
+    while (OpLt (<) (IdentifierExpression x) (IntegerLiteral 2))
+      var deep = (IntegerLiteral 1)
+  else
+    return (no expression)
+  return (no expression)

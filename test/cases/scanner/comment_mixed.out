@@ -1,0 +1,19 @@
+`val`
+identifier x
+`=`
+int 1
+`val`
+identifier y
+`=`
+int 2
+`+`
+int 3
+`val`
+identifier z
+`=`
+int 4
+`val`
+identifier s
+`=`
+string not // a /* comment */
+EOF

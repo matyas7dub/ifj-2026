@@ -1,8 +1,8 @@
 // Autor: xhankod00
 #include <stdio.h>
 
-#include "parser.h"
-#include "scanner.h"
+#include "src/parser.h"
+#include "src/scanner.h"
 
 int main() {
   int c = getc(stdin);

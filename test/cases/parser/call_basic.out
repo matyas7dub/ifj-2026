@@ -1,0 +1,8 @@
+func add(a: Int, b: Int) -> Int
+  return (BinaryAdd (+) (IdentifierExpression a) (IdentifierExpression b))
+func zero() -> Int
+  return (IntegerLiteral 0)
+func run() -> Unit
+  var x = (FnCall add (IntegerLiteral 1) (IntegerLiteral 2))
+  var y = (FnCall zero)
+  assign x = (FnCall add (IdentifierExpression x) (IntegerLiteral 3))

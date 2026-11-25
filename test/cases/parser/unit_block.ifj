@@ -1,0 +1,7 @@
+import ifj26.*
+
+def f(): Unit =
+  if 1 < 2 then
+    "something"
+  else
+    ()

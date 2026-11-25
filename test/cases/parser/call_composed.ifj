@@ -1,0 +1,11 @@
+import ifj26.*
+
+def double(x: Int): Int =
+ return x * 2
+
+def f(): Int =
+ var a = 1 + double(2) * 3
+ var b = -double(1)
+ var c = (double(1) + 2) * 3
+ var d = double(1) < double(2)
+ return a

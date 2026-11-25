@@ -1,0 +1,5 @@
+.venv
+ifj-compiler
+build/
+.pytest_cache/
+__pycache__/

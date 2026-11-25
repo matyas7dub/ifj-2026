@@ -1,0 +1,7 @@
+import ifj26.*
+
+def f(): Unit =
+ var i = 0
+ while i < 3 do
+  i = i + 1
+ return

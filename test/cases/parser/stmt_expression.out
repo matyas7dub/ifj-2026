@@ -1,0 +1,3 @@
+func f() -> Int
+  expr (BinaryAdd (+) (IntegerLiteral 1) (IntegerLiteral 2))
+  expr (IntegerLiteral 42)

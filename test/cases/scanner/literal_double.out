@@ -1,0 +1,13 @@
+double 0d
+double 1D
+double 1_000d
+double 1.0
+double 0.5
+double 3.14_159
+double 1e5
+double 1E5
+double 1e+5
+double 1e-5
+double 2.5e-3
+double 123.456e10
+EOF

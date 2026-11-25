@@ -1,0 +1,9 @@
+import ifj26.*
+
+def f(x: Int): Unit =
+ if x < 1 then
+  while x < 2 do
+   var deep = 1
+ else
+  return
+ return

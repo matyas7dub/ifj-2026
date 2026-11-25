@@ -1,0 +1,6 @@
+func no_value() -> Unit
+  return (no expression)
+func value() -> Int
+  return (IntegerLiteral 42)
+func eq_test() -> String
+  return (BinaryAdd (+) (StringLiteral a) (StringLiteral b))

@@ -1,0 +1,6 @@
+func f() -> Int
+  var a = (UnaryNeg (-) (IntegerLiteral 1))
+  var b = (UnaryPos (+) (IntegerLiteral 1))
+  var c = (BinarySub (-) (IntegerLiteral 2) (UnaryNeg (-) (IntegerLiteral 1)))
+  var d = (UnaryNeg (-) (BinaryAdd (+) (IntegerLiteral 1) (IntegerLiteral 2)))
+  return (IdentifierExpression a)
