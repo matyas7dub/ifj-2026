@@ -183,14 +183,17 @@ int bvs_insert(BVSNodePtr *tree, const char *key, void *value) {
 
 // Function to dispose of the tree and free allocated memory. It calls itself
 // recursively to free all nodes in the tree.
-void bvs_dispose(BVSNodePtr *tree) {
+void bvs_dispose(BVSNodePtr *tree, void (*dispose_function)(void *data)) {
   if (tree == NULL || *tree == NULL) {
     return;
   }
 
-  bvs_dispose(&((*tree)->left));
-  bvs_dispose(&((*tree)->right));
+  bvs_dispose(&((*tree)->left), dispose_function);
+  bvs_dispose(&((*tree)->right), dispose_function);
 
+  if (dispose_function != NULL) {
+    dispose_function((*tree)->value);
+  }
   free((*tree)->key);
   free(*tree);
   *tree = NULL;

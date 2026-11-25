@@ -1,0 +1,8 @@
+import ifj26.*
+
+def f(): Int =
+ return 1
+
+@main
+def run(): Unit =
+ var x = f

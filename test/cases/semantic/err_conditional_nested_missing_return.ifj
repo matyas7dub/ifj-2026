@@ -1,0 +1,14 @@
+import ifj26.*
+
+def f(): Int =
+ if 1 < 2 then
+  if 2 < 3 then
+   return 1
+  else
+   var x = 2
+ else
+  return 3
+
+@main
+def run(): Unit =
+ return

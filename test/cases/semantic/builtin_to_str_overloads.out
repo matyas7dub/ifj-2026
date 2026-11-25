@@ -1,0 +1,16 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var b: String
+    var d: String
+    var i: String
+    var s: String
+    var u: String
+[ast]
+func run() -> Unit
+  var i: String = (FnCall $toStrInt (IntegerLiteral 1))
+  var d: String = (FnCall $toStrDouble (DoubleLiteral 1.5))
+  var s: String = (FnCall $toStrString (StringLiteral x))
+  var b: String = (FnCall $toStrBoolean (BoolLiteral true))
+  var u: String = (FnCall $toStrUnit (UnitLiteral null))

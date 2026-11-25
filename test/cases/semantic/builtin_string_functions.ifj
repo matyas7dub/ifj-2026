@@ -1,0 +1,8 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var n = strLength("abc")
+ var s = subStr("abcdef", 1, 3)
+ var o = ord("A", 0)
+ var c = chr(65)

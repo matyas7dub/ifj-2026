@@ -1,0 +1,8 @@
+import ifj26.*
+
+def answer() =
+ 42
+
+@main
+def run(): Unit =
+ val x = answer()

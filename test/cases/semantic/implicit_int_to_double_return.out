@@ -1,0 +1,11 @@
+[symtable]
+scope 0 (root)
+  func f() -> Double
+  func @main run() -> Unit
+  scope 1 (fn f)
+  scope 2 (fn run)
+[ast]
+func f() -> Double
+  return (FnCall $toDouble (IntegerLiteral 1))
+func run() -> Unit
+  return (no expression)

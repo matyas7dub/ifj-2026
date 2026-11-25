@@ -1,0 +1,8 @@
+import ifj26.*
+
+def f(): Double =
+ return 1
+
+@main
+def run(): Unit =
+ return

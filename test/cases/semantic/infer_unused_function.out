@@ -1,0 +1,11 @@
+[symtable]
+scope 0 (root)
+  func helper() -> String
+  func @main run() -> Unit
+  scope 1 (fn helper)
+  scope 2 (fn run)
+[ast]
+func helper() -> String
+  expr (StringLiteral unused)
+func run() -> Unit
+  return (no expression)

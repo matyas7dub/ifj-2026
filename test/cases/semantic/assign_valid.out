@@ -1,0 +1,12 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+    var i: Int
+[ast]
+func run() -> Unit
+  var i: Int = (IntegerLiteral 1)
+  var d: Double = (DoubleLiteral 1.5)
+  assign i = (IntegerLiteral 2)
+  assign d = (DoubleLiteral 2.5)

@@ -1,0 +1,9 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var x = 1
+ if x < 2 then
+  var y = x
+ else
+  var y = x + 1

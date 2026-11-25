@@ -1,0 +1,11 @@
+import ifj26.*
+
+def f() =
+ g()
+
+def g() =
+ f()
+
+@main
+def run(): Unit =
+ return

@@ -1,0 +1,16 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var x: Int
+    scope 2 (if)
+      var y: Int
+    scope 3 (else)
+      var y: Int
+[ast]
+func run() -> Unit
+  var x: Int = (IntegerLiteral 1)
+  if (OpLt (<) (IdentifierExpression x) (IntegerLiteral 2))
+    var y: Int = (IdentifierExpression x)
+  else
+    var y: Int = (BinaryAdd (+) (IdentifierExpression x) (IntegerLiteral 1))

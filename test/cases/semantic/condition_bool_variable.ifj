@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var b = true
+ if b then
+  b = false
+ else
+  b = true
+ while b do
+  b = false

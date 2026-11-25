@@ -1,0 +1,5 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var b = 1 < "a"

@@ -17,6 +17,6 @@ typedef struct bvs_node {
 void bvs_init(BVSNodePtr *tree);
 BVSNodePtr bvs_search(BVSNodePtr tree, const char *key);
 int bvs_insert(BVSNodePtr *tree, const char *key, void *value);
-void bvs_dispose(BVSNodePtr *tree);
+void bvs_dispose(BVSNodePtr *tree, void (*DisposeFunction)(void *data));
 
 #endif // BVS_H

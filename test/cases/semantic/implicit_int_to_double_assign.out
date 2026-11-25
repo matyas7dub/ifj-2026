@@ -1,0 +1,9 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+[ast]
+func run() -> Unit
+  var d: Double = (DoubleLiteral 1.5)
+  assign d = (FnCall $toDouble (IntegerLiteral 1))
