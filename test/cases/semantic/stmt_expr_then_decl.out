@@ -1,0 +1,9 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var x: Int
+[ast]
+func run() -> Unit
+  expr (BinaryAdd (+) (IntegerLiteral 1) (IntegerLiteral 2))
+  var x: Int = (IntegerLiteral 1)

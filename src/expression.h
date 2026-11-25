@@ -50,10 +50,16 @@ typedef struct SBinaryExpression {
   Expression *b;
 } BinaryExpression;
 
+typedef struct SFnArg FnArg;
+struct SFnArg {
+  Expression *arg;
+  ExpressionType type;
+  FnArg *next;
+};
+
 typedef struct SFnCall {
   char *fn;
-  Expression **args;
-  uint32_t arg_count;
+  FnArg *args;
 } FnCall;
 
 typedef union UExpressionValue {

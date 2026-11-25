@@ -1,0 +1,13 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var i: Int
+    scope 2 (while)
+      var step: Int
+[ast]
+func run() -> Unit
+  var i: Int = (IntegerLiteral 0)
+  while (OpLt (<) (IdentifierExpression i) (IntegerLiteral 3))
+    var step: Int = (IntegerLiteral 1)
+    assign i = (BinaryAdd (+) (IdentifierExpression i) (IdentifierExpression step))

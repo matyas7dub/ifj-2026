@@ -1,0 +1,14 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+    var i: Int
+    var s: String
+    var t: Int
+[ast]
+func run() -> Unit
+  var i: Int = (BinaryMul (*) (IntegerLiteral 2) (IntegerLiteral 3))
+  var d: Double = (BinaryAdd (+) (DoubleLiteral 1.5) (DoubleLiteral 2.5))
+  var s: String = (BinaryAdd (+) (StringLiteral a) (StringLiteral b))
+  var t: Int = (BinarySub (-) (IntegerLiteral 10) (IntegerLiteral 3))

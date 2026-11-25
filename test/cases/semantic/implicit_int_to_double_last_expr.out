@@ -1,0 +1,12 @@
+[symtable]
+scope 0 (root)
+  func f() -> Double
+  func @main run() -> Unit
+  scope 1 (fn f)
+  scope 2 (fn run)
+    var x: Double
+[ast]
+func f() -> Double
+  expr (FnCall $toDouble (IntegerLiteral 1))
+func run() -> Unit
+  val x: Double = (FnCall f)

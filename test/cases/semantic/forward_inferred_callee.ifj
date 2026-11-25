@@ -1,0 +1,11 @@
+import ifj26.*
+
+def f(): Int =
+ return g()
+
+def g() =
+ 1
+
+@main
+def run(): Unit =
+ val x = f()

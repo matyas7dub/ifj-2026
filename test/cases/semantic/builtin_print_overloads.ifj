@@ -1,0 +1,9 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ var i = print(1)
+ var d = print(1.5)
+ var s = print("x")
+ var b = print(true)
+ var u = print(null)

@@ -1,0 +1,8 @@
+import ifj26.*
+
+def helper() =
+ "unused"
+
+@main
+def run(): Unit =
+ return

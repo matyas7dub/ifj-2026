@@ -1,0 +1,13 @@
+[symtable]
+scope 0 (root)
+  func down(n: Int) -> Int
+  func @main run() -> Unit
+  scope 1 (fn down)
+    var n: Int
+  scope 2 (fn run)
+    var x: Int
+[ast]
+func down(n: Int) -> Int
+  return (FnCall down (BinarySub (-) (IdentifierExpression n) (IntegerLiteral 1)))
+func run() -> Unit
+  val x: Int = (FnCall down (IntegerLiteral 3))

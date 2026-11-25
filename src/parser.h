@@ -175,37 +175,46 @@ typedef union UStatementUnion {
 } StatementUnion;
 
 typedef struct SStatement Statement;
+// TODO: position metadata
 struct SStatement {
   Statement *next;
   StatementKind kind;
   StatementUnion value;
 };
 
+typedef struct SStatementBlock {
+  Statement *statements;
+  ExpressionType eval_type;
+  uint32_t scope_id;
+} StatementBlock;
+
 struct SConditional {
   Expression *condition;
-  Statement *true_branch;
-  Statement *false_branch;
+  StatementBlock *true_branch;
+  StatementBlock *false_branch;
 };
 
 struct SWhile {
   Expression *condition;
-  Statement *body;
+  StatementBlock *body;
 };
 
 typedef struct SFnParam FnParam;
 struct SFnParam {
   FnParam *next;
-  char *id;
-  ExpressionType type;
+  Declaration dec;
 };
 
+#define FN_ATTR_MAIN ((uint8_t)1)
+#define FN_ATTR_ANALYZED ((uint8_t)(1 << 1))
 typedef struct SFnDef FnDef;
 struct SFnDef {
   FnDef *next;
   char *id;
   FnParam *params;
   ExpressionType return_type;
-  Statement *body;
+  StatementBlock *body;
+  uint8_t attributes;
 };
 
 typedef struct SProgram {
@@ -221,5 +230,7 @@ Token *peek_nth_token(uint32_t n);
 void unget_token(void);
 bool token_breaks_line(Token *token);
 void debug_print_program(Program *program);
+
+char *stringify_type(ExpressionType type);
 
 #endif

@@ -1,0 +1,22 @@
+[symtable]
+scope 0 (root)
+  func f() -> Int
+  func @main run() -> Unit
+  scope 1 (fn f)
+    scope 2 (if)
+      scope 3 (if)
+      scope 4 (else)
+    scope 5 (else)
+  scope 6 (fn run)
+    var x: Int
+[ast]
+func f() -> Int
+  if (OpLt (<) (IntegerLiteral 1) (IntegerLiteral 2))
+    if (OpLt (<) (IntegerLiteral 2) (IntegerLiteral 3))
+      return (IntegerLiteral 1)
+    else
+      return (IntegerLiteral 2)
+  else
+    return (IntegerLiteral 3)
+func run() -> Unit
+  val x: Int = (FnCall f)

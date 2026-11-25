@@ -1,0 +1,8 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var d: Double
+[ast]
+func run() -> Unit
+  var d: Double = (BinaryAdd (+) (DoubleLiteral 2.5) (FnCall $toDouble (IntegerLiteral 1)))

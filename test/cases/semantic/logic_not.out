@@ -1,0 +1,8 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var b: Boolean
+[ast]
+func run() -> Unit
+  var b: Boolean = (UnaryNot (!) (BoolLiteral true))

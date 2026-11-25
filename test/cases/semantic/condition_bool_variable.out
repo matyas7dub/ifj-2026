@@ -1,0 +1,17 @@
+[symtable]
+scope 0 (root)
+  func @main run() -> Unit
+  scope 1 (fn run)
+    var b: Boolean
+    scope 2 (if)
+    scope 3 (else)
+    scope 4 (while)
+[ast]
+func run() -> Unit
+  var b: Boolean = (BoolLiteral true)
+  if (IdentifierExpression b)
+    assign b = (BoolLiteral false)
+  else
+    assign b = (BoolLiteral true)
+  while (IdentifierExpression b)
+    assign b = (BoolLiteral false)

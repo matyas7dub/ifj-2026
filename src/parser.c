@@ -196,12 +196,15 @@ void alloc_statement(Statement **stmt, void **inner, StatementKind kind) {
   (*stmt)->kind = kind;
 }
 
+void free_statement_block(StatementBlock *data);
+
 void free_statements(Statement *data) {
   if (data == NULL) {
     return;
   }
 
   Statement *next = data->next;
+
   switch (data->kind) {
   case ExpressionStmt:
     free_expression(data->value.expression);
@@ -218,13 +221,13 @@ void free_statements(Statement *data) {
     break;
   case ConditionalStmt:
     free_expression(data->value.conditional->condition);
-    free_statements(data->value.conditional->true_branch);
-    free_statements(data->value.conditional->false_branch);
+    free_statement_block(data->value.conditional->true_branch);
+    free_statement_block(data->value.conditional->false_branch);
     free(data->value.conditional);
     break;
   case WhileStmt:
     free_expression(data->value.whileStmt->condition);
-    free_statements(data->value.whileStmt->body);
+    free_statement_block(data->value.whileStmt->body);
     free(data->value.whileStmt);
     break;
   case ReturnStmt:
@@ -237,7 +240,16 @@ void free_statements(Statement *data) {
   free_statements(next);
 }
 
-Statement *parse_statements();
+void free_statement_block(StatementBlock *data) {
+  if (data == NULL) {
+    return;
+  }
+
+  free_statements(data->statements);
+  free(data);
+}
+
+StatementBlock *parse_statement_block();
 
 Statement *parse_declaration() {
   Token *token = next_token();
@@ -289,9 +301,9 @@ Statement *parse_if() {
   Expression *condition = parse_expression();
   assert_token_type(next_token(), KEYWORD_THEN);
   line_cmp = Greater;
-  Statement *true_body = parse_statements();
+  StatementBlock *true_body = parse_statement_block();
   assert_token_type(next_token(), KEYWORD_ELSE);
-  Statement *false_body = parse_statements();
+  StatementBlock *false_body = parse_statement_block();
 
   Statement *stmt;
   Conditional *ifStmt;
@@ -306,7 +318,7 @@ Statement *parse_while() {
   Expression *condition = parse_expression();
   assert_token_type(next_token(), KEYWORD_DO);
   line_cmp = Greater;
-  Statement *body = parse_statements();
+  StatementBlock *body = parse_statement_block();
 
   Statement *stmt;
   While *whileStmt;
@@ -360,8 +372,9 @@ Statement *parse_statement() {
   error_exit(INTERNAL_ERR);
 }
 
-Statement *parse_statements() {
+StatementBlock *parse_statement_block() {
   assert_token_type(next_token(), INDENT);
+
   Statement dummy;
   Statement *tail = &dummy;
 
@@ -380,7 +393,12 @@ Statement *parse_statements() {
   line_cmp = Any;
   next_token(); // consume dedent
 
-  return dummy.next;
+  StatementBlock *block = checked_malloc(sizeof(StatementBlock));
+  block->scope_id = 0;
+  block->eval_type = UnknownExpr;
+  block->statements = dummy.next;
+
+  return block;
 }
 
 void free_params(FnParam *data) {
@@ -389,7 +407,7 @@ void free_params(FnParam *data) {
   }
 
   FnParam *next = data->next;
-  free(data->id);
+  free(data->dec.symbol);
   free(data);
   free_params(next);
 }
@@ -417,16 +435,19 @@ FnParam *parse_params() {
       break;
     }
     FnParam *param = checked_malloc(sizeof(FnParam));
+    param->dec.constant = true;
+    param->dec.value = NULL;
     tail->next = param;
     tail = param;
+    tail->next = NULL;
 
     assert_token_type(token, TOKEN_IDENTIFIER);
-    param->id = strdup(token->attribute);
+    param->dec.symbol = strdup(token->attribute);
 
     token = next_token();
     assert_token_type(token, SYMBOL_DOUBLE_DOTS);
 
-    param->type = parse_type();
+    param->dec.type = parse_type();
   } while ((token = next_token())->type == SYMBOL_COMMA &&
            (token = next_token()));
 
@@ -452,7 +473,7 @@ void free_fn_defs(FnDef *data) {
     free_params(data->params);
   }
 
-  free_statements(data->body);
+  free_statement_block(data->body);
   free(data);
   free_fn_defs(next);
 }
@@ -460,9 +481,9 @@ void free_fn_defs(FnDef *data) {
 FnDef *parse_fn_def() {
   Token *token = next_token();
   line_cmp = Any;
-  bool is_main = false;
+  uint8_t attrs = 0;
   if (token->type == TOKEN_MAIN) {
-    is_main = true;
+    attrs |= FN_ATTR_MAIN;
     token = next_token();
   }
 
@@ -477,15 +498,23 @@ FnDef *parse_fn_def() {
   token = next_token();
   assert_token_type(token, SYMBOL_ASSIGN);
 
-  Statement *body = NULL;
+  FnDef *def = checked_malloc(sizeof(FnDef));
+  def->next = NULL;
+  def->id = id;
+  def->params = params;
+  def->return_type = return_type;
+  def->attributes = attrs;
+
   if (peek_token()->type == INDENT) {
-    body = parse_statements();
+    def->body = parse_statement_block();
   } else {
-    body = parse_expression_stmt();
+    StatementBlock *block = checked_malloc(sizeof(StatementBlock));
+    block->scope_id = 0;
+    block->eval_type = UnknownExpr;
+    block->statements = parse_expression_stmt();
+    def->body = block;
   }
 
-  FnDef *def = checked_malloc(sizeof(FnDef));
-  *def = (FnDef){NULL, id, params, return_type, body};
   return def;
 }
 
@@ -614,10 +643,10 @@ void debug_print_statements(Statement *stmt, int depth) {
         debug_print_ast(c->condition, depth + 3);
       print_indent(depth + 1);
       fprintf(stderr, "│   ├── THEN Branch:\n");
-      debug_print_statements(c->true_branch, depth + 3);
+      debug_print_statements(c->true_branch->statements, depth + 3);
       print_indent(depth + 1);
       fprintf(stderr, "│   └── ELSE Branch:\n");
-      debug_print_statements(c->false_branch, depth + 3);
+      debug_print_statements(c->false_branch->statements, depth + 3);
       break;
     }
     case WhileStmt: {
@@ -628,7 +657,7 @@ void debug_print_statements(Statement *stmt, int depth) {
         debug_print_ast(w->condition, depth + 3);
       print_indent(depth + 1);
       fprintf(stderr, "│   └── WHILE Body:\n");
-      debug_print_statements(w->body, depth + 3);
+      debug_print_statements(w->body->statements, depth + 3);
       break;
     }
     case ReturnStmt: {
@@ -662,8 +691,8 @@ void debug_print_program(Program *program) {
     if (p) {
       fprintf(stderr, "  Parameters:\n");
       while (p) {
-        fprintf(stderr, "    - %s : %s\n", p->id ? p->id : "?",
-                expr_type_str(p->type));
+        fprintf(stderr, "    - %s : %s\n", p->dec.symbol ? p->dec.symbol : "?",
+                expr_type_str(p->dec.type));
         p = p->next;
       }
     }
@@ -671,7 +700,7 @@ void debug_print_program(Program *program) {
     // Tělo funkce
     fprintf(stderr, "  Body:\n");
     if (fn->body) {
-      debug_print_statements(fn->body, 2);
+      debug_print_statements(fn->body->statements, 2);
     } else {
       fprintf(stderr, "    (empty)\n");
     }
@@ -680,4 +709,23 @@ void debug_print_program(Program *program) {
     fn = fn->next;
   }
   fprintf(stderr, "====================================================\n\n");
+}
+
+char *stringify_type(ExpressionType type) {
+  switch (type) {
+  case IntExpr:
+    return "integer";
+  case DoubleExpr:
+    return "double";
+  case StringExpr:
+    return "string";
+  case UnitExpr:
+    return "unit";
+  case BooleanExpr:
+    return "boolean";
+  case UnknownExpr:
+    return "unknown";
+  }
+
+  return stringify_type(UnknownExpr);
 }

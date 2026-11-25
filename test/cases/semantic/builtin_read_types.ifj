@@ -1,0 +1,10 @@
+import ifj26.*
+
+@main
+def run(): Unit =
+ val line = readLine()
+ val n = readInt()
+ val d = readDouble()
+ var s: String = line
+ var i: Int = n
+ var x: Double = d
