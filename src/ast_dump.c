@@ -1,8 +1,12 @@
-// ast_dump.c -- stable textual dump of the AST, shared by the module drivers.
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
 
 #include "ast_dump.h"
 #include "expression.h"
-
 #include <stdio.h>
 
 const char *dump_type_name(ExpressionType type) {

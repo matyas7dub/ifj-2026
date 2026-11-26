@@ -1,3 +1,9 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
 
 #ifndef STACK_H
 #define STACK_H

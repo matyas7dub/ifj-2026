@@ -1,4 +1,9 @@
-// Autor: xhankod00
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
+ */
 
 #ifndef IFJ_2026_SCANNER_H
 #define IFJ_2026_SCANNER_H

@@ -1,4 +1,13 @@
-// Autor: xhankod00
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
+ *          xohnut01 - Martin Ohnút
+ *          xlapkam00 - Matej Lapka
+ *          xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "src/callers.h"
 #include "src/codegen.h"
 #include "src/input.h"

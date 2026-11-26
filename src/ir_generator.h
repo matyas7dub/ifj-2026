@@ -1,9 +1,15 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
+
 #ifndef IR_GENERATOR_H
 #define IR_GENERATOR_H
 
 #include "ir.h"
 #include "parser.h"
-
 #include <stdbool.h>
 
 void ir_generate_expression(IRProgram *ir, Expression *expression,

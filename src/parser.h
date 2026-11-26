@@ -1,10 +1,17 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ *          xohnut01 - Martin Ohnút
+ */
+
 #ifndef PARSER_H
 #define PARSER_H
 
+#include "scanner.h"
 #include <stdbool.h>
 #include <stdint.h>
-
-#include "scanner.h"
 
 /* LL Gramatika
 

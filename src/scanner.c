@@ -1,11 +1,12 @@
 /*
- * Lexical analysis for IFJ26
- * Author: xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
  */
 
 #include "error.h"
 #include "scanner.h"
-
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>

@@ -1,6 +1,9 @@
 /*
-- Projekt: IFJ26
-- Autor: xlapkam00 & xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xlapkam00 - Matej Lapka
+ *          xhankod00 - Dávid Hanko
  */
 
 #include "codegen.h"

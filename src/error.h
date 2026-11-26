@@ -1,6 +1,9 @@
 /*
- * Bezpecne ukoncenie programu - pred exit() uvolni vsetku pouzivanu pamat
- * Authors: xhankod00, xsedmim00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
+ *          xsedmim00 - Matyáš Sedmidubský
  */
 
 #ifndef IFJ_2026_ERROR_H

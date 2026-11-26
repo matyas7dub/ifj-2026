@@ -1,9 +1,16 @@
-#include <stdlib.h>
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ *          xohnut01 - Martin Ohnút
+ */
 
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
 #include "scanner.h"
+#include <stdlib.h>
 
 static Token *token_ptr;
 static uint32_t tokens_count;

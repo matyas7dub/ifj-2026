@@ -1,10 +1,12 @@
-// Autor: xlapkam00
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xlapkam00 - Matej Lapka
+ */
+
 #ifndef BVS_H
 #define BVS_H
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
 typedef struct bvs_node {
   void *value;

@@ -1,10 +1,12 @@
 /*
- * Vstup pre IFJ26
- * Autor: xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
  */
 
-#include "input.h"
 #include "error.h"
+#include "input.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>

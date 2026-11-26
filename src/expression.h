@@ -1,3 +1,10 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
+
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 

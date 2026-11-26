@@ -1,8 +1,17 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "callers.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
 #include "symtable.h"
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct SScopeStack {
   uint32_t id;

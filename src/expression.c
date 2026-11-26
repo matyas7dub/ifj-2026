@@ -1,5 +1,12 @@
-#include "expression.h"
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
+
 #include "error.h"
+#include "expression.h"
 #include "parser.h"
 #include "scanner.h"
 #include <stdbool.h>

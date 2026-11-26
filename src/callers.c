@@ -1,6 +1,15 @@
-#include "callers.h"
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "bvs.h"
+#include "callers.h"
 #include "error.h"
+#include <stdlib.h>
+#include <string.h>
 
 static BVSNodePtr callers = NULL;
 

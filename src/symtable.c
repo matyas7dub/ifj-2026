@@ -1,8 +1,16 @@
-#include "symtable.h"
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "bvs.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
+#include "symtable.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define SYMTABLE_INIT_CAP 8

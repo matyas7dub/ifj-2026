@@ -1,16 +1,18 @@
 /*
- * Error handling helpers
- * Authors: xhankod00, xsedmim00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
+ *          xsedmim00 - Matyáš Sedmidubský
  */
 
+#include "error.h"
+#include "input.h"
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "error.h"
-#include "input.h"
 
 typedef struct {
   const char *start;

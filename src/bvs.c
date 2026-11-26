@@ -1,11 +1,14 @@
 /*
- * Binary Search Tree (BVS)
- * Projekt: IFJ26
- * Autor: xlapkam00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xlapkam00 - Matej Lapka
  */
 
 #include "bvs.h"
 #include "error.h"
+#include <stdlib.h>
+#include <string.h>
 
 // Function to return the height of a node
 static int get_height(BVSNodePtr node) {
