@@ -1,5 +1,4 @@
 #include <stdlib.h>
-#include <string.h>
 
 #include "error.h"
 #include "expression.h"
@@ -24,19 +23,15 @@ void assert_line(Token *token) {
   switch (line_cmp) {
   case Equal:
     if (token->line != anchored_line) {
-      if (token->line > anchored_line) {
-        fprintf(stderr, "Unexpected newline on line %i\n", anchored_line);
-      }
-      // I don't think it can be less
-
-      error_exit(SYNTAX_ERR);
+      // I don't think it can be anything else
+      error_line(SYNTAX_ERR, anchored_line, "Unexpected newline on line %i\n",
+                 anchored_line);
     }
     break;
   case Greater:
     if (token->line <= anchored_line) {
       error_at(SYNTAX_ERR, token->line, token->column,
                "Expected newline, got %s\n", stringify_token(token->type));
-      error_exit(SYNTAX_ERR);
     }
     __attribute__((fallthrough));
   case GreaterEqual:
@@ -355,28 +350,36 @@ Statement *parse_expression_stmt() {
 }
 
 Statement *parse_statement() {
-  switch (peek_token()->type) {
+  Token *token = peek_token();
+  Statement *stmt;
+  switch (token->type) {
   case KEYWORD_VAR:
   case KEYWORD_VAL:
-    return parse_declaration();
+    stmt = parse_declaration();
+    break;
   case TOKEN_IDENTIFIER:
     if (peek_nth_token(1) != NULL && peek_nth_token(1)->type == SYMBOL_ASSIGN) {
-      return parse_assignment();
+      stmt = parse_assignment();
     } else {
-      return parse_expression_stmt();
+      stmt = parse_expression_stmt();
     }
+    break;
   case KEYWORD_IF:
-    return parse_if();
+    stmt = parse_if();
+    break;
   case KEYWORD_WHILE:
-    return parse_while();
+    stmt = parse_while();
+    break;
   case KEYWORD_RETURN:
-    return parse_return();
+    stmt = parse_return();
+    break;
   default:
-    return parse_expression_stmt();
+    stmt = parse_expression_stmt();
+    break;
   }
 
-  // unreachable
-  error_exit(INTERNAL_ERR);
+  stmt->line = token->line;
+  return stmt;
 }
 
 StatementBlock *parse_statement_block() {

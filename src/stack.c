@@ -114,7 +114,7 @@ void stack_insert_stop(Stack *s) {
   s->items[terminal_index + 1] = (StackItem){.type = STACK_STOP,
                                              .token_type = TOKEN_EOF,
                                              .ast_node = NULL,
-                                             .attribute = NULL,
+                                             .token = NULL,
                                              .is_unary = false};
 
   s->top++;

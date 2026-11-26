@@ -175,11 +175,11 @@ typedef union UStatementUnion {
 } StatementUnion;
 
 typedef struct SStatement Statement;
-// TODO: position metadata
 struct SStatement {
   Statement *next;
   StatementKind kind;
   StatementUnion value;
+  uint32_t line;
 };
 
 typedef struct SStatementBlock {

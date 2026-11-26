@@ -334,7 +334,7 @@ static void push_nonterminal(Stack *stack, Expression *ast) {
   stack_push(stack, (StackItem){.type = STACK_NONTERMINAL,
                                 .token_type = TOKEN_EOF,
                                 .ast_node = ast,
-                                .attribute = NULL,
+                                .token = NULL,
                                 .is_unary = false});
 }
 
@@ -399,8 +399,8 @@ static void parse_reduce(Stack *stack) {
   if (count == 2 && handle[0].type == STACK_TERMINAL && handle[0].is_unary &&
       handle[1].type == STACK_NONTERMINAL && handle[1].ast_node != NULL) {
 
-    Expression *node =
-        create_unary_expression(handle[0].token_type, handle[1].ast_node);
+    Expression *node = create_unary_expression(
+        handle[0].token_type, handle[1].ast_node, handle[0].token->line);
 
     push_nonterminal(stack, node);
     return;
@@ -431,8 +431,9 @@ static void parse_reduce(Stack *stack) {
     }
 
     /* Creates a binary AST node with left and right operands */
-    Expression *node = create_binary_expression(
-        handle[1].token_type, handle[0].ast_node, handle[2].ast_node);
+    Expression *node =
+        create_binary_expression(handle[1].token_type, handle[0].ast_node,
+                                 handle[2].ast_node, handle[1].token->line);
 
     push_nonterminal(stack, node);
     return;
@@ -452,6 +453,7 @@ static Expression *parse_function_call(void) {
   FnCall *call = checked_calloc(1, sizeof(FnCall));
 
   node->kind = FunctionCallExpression;
+  node->line = name->line;
   node->data.call = call;
   call->fn = copy_text(name->attribute);
 
@@ -530,7 +532,7 @@ Expression *parse_expression(void) {
   stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                 .token_type = TOKEN_EOF,
                                 .ast_node = NULL,
-                                .attribute = NULL,
+                                .token = NULL,
                                 .is_unary = false});
 
   while (true) {
@@ -555,7 +557,7 @@ Expression *parse_expression(void) {
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                     .token_type = TOKEN_IDENTIFIER,
                                     .ast_node = call,
-                                    .attribute = NULL,
+                                    .token = NULL,
                                     .is_unary = false});
 
       expect_operand = false;
@@ -663,7 +665,7 @@ Expression *parse_expression(void) {
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                     .token_type = token->type,
                                     .ast_node = NULL,
-                                    .attribute = token->attribute,
+                                    .token = token,
                                     .is_unary = unary});
 
       /*
@@ -735,7 +737,7 @@ Expression *create_leaf_expression(StackItem item) {
     error_exit(SYNTAX_ERR);
   }
 
-  const char *text = item.attribute;
+  const char *text = item.token->attribute;
 
   if (text == NULL) {
     if (item.token_type == KEYWORD_TRUE) {
@@ -745,18 +747,22 @@ Expression *create_leaf_expression(StackItem item) {
     }
   }
 
+  node->line = item.token->line;
   node->data.text = copy_text(text);
 
   return node;
 }
 
 /* Creates an expression with a unary operator */
-Expression *create_unary_expression(TokenType op, Expression *operand) {
+Expression *create_unary_expression(TokenType op, Expression *operand,
+                                    uint32_t line) {
   if (op != SYMBOL_MINUS && op != SYMBOL_PLUS && op != SYMBOL_NOT) {
     error_exit(SYNTAX_ERR);
   }
 
   Expression *node = checked_calloc(1, sizeof(Expression));
+
+  node->line = line;
 
   /* Assign operator */
   node->kind = (op == SYMBOL_MINUS)  ? UnaryNeg
@@ -772,8 +778,10 @@ Expression *create_unary_expression(TokenType op, Expression *operand) {
 
 /* Creates an expression with a binary operator */
 Expression *create_binary_expression(TokenType op, Expression *left,
-                                     Expression *right) {
+                                     Expression *right, uint32_t line) {
   Expression *node = checked_calloc(1, sizeof(Expression));
+
+  node->line = line;
 
   /* Assign operator */
   switch (op) {

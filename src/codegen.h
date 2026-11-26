@@ -10,5 +10,5 @@
 #include <stdbool.h>
 #include <stdio.h>
 
-bool generate_target_code(IRProgram *ir, FILE *output);
+void generate_target_code(IRProgram *ir, FILE *output);
 #endif // CODEGEN_H

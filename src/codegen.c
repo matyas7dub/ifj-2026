@@ -591,9 +591,9 @@ static void translate_instruction(const IRInstruction *instruction,
   free(arg2);
 }
 
-bool generate_target_code(IRProgram *ir, FILE *out_str) {
+void generate_target_code(IRProgram *ir, FILE *out_str) {
   if (ir == NULL || out_str == NULL) {
-    return false;
+    error_exit(ASSERTION_ERR);
   }
 
   helper_id = 0;
@@ -611,6 +611,4 @@ bool generate_target_code(IRProgram *ir, FILE *out_str) {
       hoist_function_variables(ir, i, out_str);
     }
   }
-
-  return true;
 }

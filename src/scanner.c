@@ -225,8 +225,8 @@ void indent_increase(Indents *indents, int level) {
     indents->top++;
     indents->levels[indents->top] = level;
   } else {
-    fprintf(stderr, "Chyba: prekroceny maximalny level indentu!\n");
-    error_exit(INTERNAL_ERR);
+    fprintf(stderr, "Maximum indentation level exceeded\n");
+    error_exit(ASSERTION_ERR);
   }
 }
 
@@ -235,8 +235,8 @@ void indent_decrease(Indents *indents) {
   if (indents->top > 0) {
     indents->top--;
   } else {
-    fprintf(stderr, "Chyba: pokus o zmensenie indentu pod 0!\n");
-    error_exit(INTERNAL_ERR);
+    fprintf(stderr, "Attempted to decrease indentation below zero\n");
+    error_exit(ASSERTION_ERR);
   }
 }
 
@@ -280,13 +280,12 @@ static void finish_identifier(LexicalData *data) {
 
 static void number_error(LexicalData *data, bool is_double) {
   if (is_double) {
-    fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
-            data->token_line);
+    error_at(LEX_ERR, data->token_line, data->token_column,
+             "Invalid floating point literal\n");
   } else {
-    fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
-            data->token_line);
+    error_at(LEX_ERR, data->token_line, data->token_column,
+             "Invalid integer literal\n");
   }
-  error_exit(LEX_ERR);
 }
 
 static void finish_number(LexicalData *data) {
@@ -428,7 +427,8 @@ static void get_token(LexicalData *data, Token *token) {
         break;
       }
       if (c == '\t') {
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->current_line, data->current_column - 1,
+                 "Tab characters are not allowed for indentation\n");
       }
       if (data->found_indent && c == ' ') {
         data->space_count++;
@@ -537,7 +537,8 @@ static void get_token(LexicalData *data, Token *token) {
           lexer_accept(data, SYMBOL_COMMA, NULL);
           break;
         default:
-          error_exit(LEX_ERR);
+          error_at(LEX_ERR, data->token_line, data->token_column,
+                   "Unexpected character `%c`\n", c);
         }
       }
       break;
@@ -561,9 +562,9 @@ static void get_token(LexicalData *data, Token *token) {
           indent_decrease(&data->indents);
         }
         if (indent_current_level(&data->indents) != data->space_count) {
-          fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
-                  data->current_line);
-          error_exit(LEX_ERR);
+          error_line(LEX_ERR, data->current_line,
+                     "Invalid dedent: indentation does not match any outer "
+                     "level\n");
         }
         data->pending_dedents = needed - 1;
         data->line_has_token = true;
@@ -638,7 +639,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING: {
       int c = lexer_next(data);
       if (c == EOF || c == '\n') {
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Unterminated string literal\n");
       }
       if (c == '"') {
         lexer_accept(data, LITERAL_STRING, lexeme_take(data));
@@ -677,7 +679,8 @@ static void get_token(LexicalData *data, Token *token) {
         data->state = STRING_FIRST_HEX;
         break;
       default:
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->current_line, data->current_column - 1,
+                 "Invalid escape sequence\n");
       }
       break;
     }
@@ -685,10 +688,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING_FIRST_HEX: {
       int digit = hex_value(lexer_next(data));
       if (digit < 0) {
-        fprintf(stderr,
-                "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Invalid hexadecimal escape sequence\n");
       }
       data->first_hex_digit = digit;
       data->state = STRING_SECOND_HEX;
@@ -698,10 +699,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING_SECOND_HEX: {
       int digit = hex_value(lexer_next(data));
       if (digit < 0) {
-        fprintf(stderr,
-                "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Invalid hexadecimal escape sequence\n");
       }
       lexeme_append(data, data->first_hex_digit * 16 + digit);
       data->state = STRING;
@@ -711,8 +710,8 @@ static void get_token(LexicalData *data, Token *token) {
     case MULTILINE_STRING: {
       int c = lexer_next(data);
       if (c == EOF) {
-        fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->token_line,
+                   "Unterminated multiline string\n");
       }
       if (c == '\n') {
         lexer_newline(data);
@@ -765,9 +764,7 @@ static void get_token(LexicalData *data, Token *token) {
       LexerState previous_state = data->state;
       int c = lexer_next(data);
       if (c == EOF) {
-        fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->token_line, "Unterminated block comment\n");
       }
       if (c == '\n') {
         data->has_newline_comment = true;
@@ -807,9 +804,8 @@ static void get_token(LexicalData *data, Token *token) {
         data->line_has_token = false;
         data->state = START;
       } else if (c == '\t' || !isspace(c)) {
-        fprintf(stderr, "Chyba po komentari na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Unexpected characters after block comment\n");
       }
       break;
     }
@@ -860,18 +856,16 @@ static void get_token(LexicalData *data, Token *token) {
 
     case AND:
       if (lexer_next(data) != '&') {
-        fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `&&`\n");
       }
       lexer_accept(data, SYMBOL_AND, NULL);
       break;
 
     case OR:
       if (lexer_next(data) != '|') {
-        fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `||`\n");
       }
       lexer_accept(data, SYMBOL_OR, NULL);
       break;
@@ -898,9 +892,8 @@ static void get_token(LexicalData *data, Token *token) {
       static const char word[] = "main";
       int c = lexer_next(data);
       if (c != word[data->main_index]) {
-        fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `@main`\n");
       }
       data->main_index++;
       if (word[data->main_index] == '\0') {

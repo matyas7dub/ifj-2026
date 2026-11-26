@@ -234,8 +234,8 @@ ExpressionType infer_variable_type(Expression *expr) {
 
   Symbol *sym = get_symbol(expr->data.text, get_current_scope());
   if (sym == NULL) {
-    fprintf(stderr, "Use of undeclared variable \"%s\"\n", expr->data.text);
-    error_exit(MISSING_ERR);
+    error_line(MISSING_ERR, expr->line, "Use of undeclared variable \"%s\"\n",
+               expr->data.text);
   }
 
   if (sym->data.var == NULL) {
@@ -246,22 +246,21 @@ ExpressionType infer_variable_type(Expression *expr) {
   case Variable:
     return sym->data.var->type;
   case Function:
-    fprintf(stderr, "Expected variable identifier, got function \"%s\"\n",
-            sym->id);
-    error_exit(TYPE_ERR);
+    error_line(TYPE_ERR, expr->line,
+               "Expected variable identifier, got function \"%s\"\n", sym->id);
   }
 
   // unreachable
   return UnitExpr;
 }
 
-void analyze_args(char *fn, FnParam *params, FnArg *args) {
+void analyze_args(char *fn, FnParam *params, FnArg *args, uint32_t line) {
   if (params != NULL && args == NULL) {
-    fprintf(stderr, "Function %s called with too few arguments\n", fn);
-    error_exit(ARITY_ERR);
+    error_line(ARITY_ERR, line, "Function %s called with too few arguments\n",
+               fn);
   } else if (params == NULL && args != NULL) {
-    fprintf(stderr, "Function %s called with too many arguments\n", fn);
-    error_exit(ARITY_ERR);
+    error_line(ARITY_ERR, line, "Function %s called with too many arguments\n",
+               fn);
   } else if (params == NULL || args == NULL) {
     // called nullary function without arguments
     return;
@@ -272,12 +271,12 @@ void analyze_args(char *fn, FnParam *params, FnArg *args) {
   }
   if (!compare_types(params->dec.type, args->type) &&
       !implicitly_convert(params->dec.type, args->type, &args->arg)) {
-    fprintf(stderr, "%s argument doesn't match the \"%s\" parameter of %s\n",
-            stringify_type(args->type), params->dec.symbol, fn);
-    error_exit(ARITY_ERR);
+    error_line(ARITY_ERR, line,
+               "%s argument doesn't match the \"%s\" parameter of %s\n",
+               stringify_type(args->type), params->dec.symbol, fn);
   }
 
-  analyze_args(fn, params->next, args->next);
+  analyze_args(fn, params->next, args->next, line);
 }
 
 void analyze_function(FnDef *fn);
@@ -296,9 +295,9 @@ ExpressionType analyze_function_call(Expression *expr) {
   Symbol *sym = get_symbol(expr->data.call->fn, get_current_scope());
   if (sym != NULL) {
     if (sym->kind != Function) {
-      fprintf(stderr, "Expected function identifier, got variable \"%s\"\n",
-              sym->id);
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, expr->line,
+                 "Expected function identifier, got variable \"%s\"\n",
+                 sym->id);
     }
     fn = sym->data.fn;
 
@@ -320,11 +319,11 @@ ExpressionType analyze_function_call(Expression *expr) {
   }
 
   if (fn == NULL) {
-    fprintf(stderr, "Use of undeclared function \"%s\"\n", expr->data.call->fn);
-    error_exit(MISSING_ERR);
+    error_line(MISSING_ERR, expr->line, "Use of undeclared function \"%s\"\n",
+               expr->data.call->fn);
   }
 
-  analyze_args(fn->id, fn->params, expr->data.call->args);
+  analyze_args(fn->id, fn->params, expr->data.call->args, expr->line);
   return fn->return_type;
 }
 
@@ -395,9 +394,9 @@ ExpressionType analyze_numeric_binary(Expression *expr) {
   ExpressionType type_b = infer_expression_type(expr->data.binary->b);
 
   if (!is_numeric(type_a) || !is_numeric(type_b)) {
-    fprintf(stderr, "Operator `%s` only supports numeric operands\n",
-            stringify_operator(expr->kind));
-    error_exit(TYPE_ERR);
+    error_line(TYPE_ERR, expr->line,
+               "Operator `%s` only supports numeric operands\n",
+               stringify_operator(expr->kind));
   }
 
   if (type_a == DoubleExpr && type_b == IntExpr) {
@@ -431,10 +430,9 @@ ExpressionType analyze_strnumeric_binary(Expression *expr) {
   }
 
   if (!is_numeric(type_a) || !is_numeric(type_b)) {
-    fprintf(stderr,
-            "Operator `%s` only supports numeric operands and strings\n",
-            stringify_operator(expr->kind));
-    error_exit(TYPE_ERR);
+    error_line(TYPE_ERR, expr->line,
+               "Operator `%s` only supports numeric operands and strings\n",
+               stringify_operator(expr->kind));
   }
 
   if (type_a == DoubleExpr && type_b == IntExpr) {
@@ -482,10 +480,9 @@ ExpressionType analyze_comp_binary(Expression *expr) {
   }
 
   if (!is_numeric(type_a) || !is_numeric(type_b)) {
-    fprintf(stderr,
-            "Operator `%s` only supports numeric operands and strings\n",
-            stringify_operator(expr->kind));
-    error_exit(TYPE_ERR);
+    error_line(TYPE_ERR, expr->line,
+               "Operator `%s` only supports numeric operands and strings\n",
+               stringify_operator(expr->kind));
   }
 
   if (type_a == DoubleExpr && type_b == IntExpr) {
@@ -514,9 +511,9 @@ ExpressionType analyze_logic_binary(Expression *expr) {
   ExpressionType type_b = infer_expression_type(expr->data.binary->b);
 
   if (type_a != BooleanExpr || type_b != BooleanExpr) {
-    fprintf(stderr, "Operator `%s` only supports boolean operands\n",
-            stringify_operator(expr->kind));
-    error_exit(TYPE_ERR);
+    error_line(TYPE_ERR, expr->line,
+               "Operator `%s` only supports boolean operands\n",
+               stringify_operator(expr->kind));
   }
 
   return BooleanExpr;
@@ -551,9 +548,8 @@ ExpressionType infer_expression_type(Expression *expr) {
   case UnaryNeg:
     type = infer_expression_type(expr->data.unary->operand);
     if (!is_numeric(type)) {
-      fprintf(stderr, "No `%s` operator for type %s\n",
-              stringify_operator(expr->kind), stringify_type(type));
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, expr->line, "No `%s` operator for type %s\n",
+                 stringify_operator(expr->kind), stringify_type(type));
     }
     return type;
 
@@ -576,10 +572,9 @@ ExpressionType infer_expression_type(Expression *expr) {
   case UnaryNot:
     type = infer_expression_type(expr->data.unary->operand);
     if (type != BooleanExpr) {
-      fprintf(stderr,
-              "The `!` operator supports only boolean operands, not %s\n",
-              stringify_type(type));
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, expr->line,
+                 "The `!` operator supports only boolean operands, not %s\n",
+                 stringify_type(type));
     }
     return BooleanExpr;
 
@@ -650,7 +645,9 @@ ExpressionType analyze_statements(Statement *statement) {
                                &statement->value.expression)) {
           type = expected_type;
         } else {
-          error_exit(TYPE_ERR);
+          error_line(TYPE_ERR, statement->line,
+                     "Expression should have a type of %s but has %s instead\n",
+                     stringify_type(expected_type), stringify_type(type));
         }
       }
       return type;
@@ -662,7 +659,9 @@ ExpressionType analyze_statements(Statement *statement) {
                              &statement->value.declaration->value)) {
         type = statement->value.declaration->type;
       } else {
-        error_exit(TYPE_ERR);
+        error_line(TYPE_ERR, statement->line,
+                   "Cannot declare %s with expression of type %s\n",
+                   statement->value.declaration->symbol, stringify_type(type));
       }
     }
     statement->value.declaration->type = type;
@@ -679,7 +678,8 @@ ExpressionType analyze_statements(Statement *statement) {
       if (compare_types(expected_type, UnitExpr)) {
         return UnitExpr;
       } else {
-        error_exit(TYPE_ERR);
+        error_line(TYPE_ERR, statement->line,
+                   "This block cannot end with a declaration\n");
       }
     }
   case AssignmentStmt:
@@ -687,29 +687,38 @@ ExpressionType analyze_statements(Statement *statement) {
     symbol_buffer =
         get_symbol(statement->value.assignment->symbol, get_current_scope());
     if (symbol_buffer == NULL) {
-      error_exit(MISSING_ERR);
+      error_line(MISSING_ERR, statement->line,
+                 "Cannot assign to an undeclared variable %s\n",
+                 statement->value.assignment->symbol);
     }
     if (symbol_buffer->kind != Variable || symbol_buffer->data.var->constant) {
-      error_exit(ASSIGN_ERR);
+      error_line(ASSIGN_ERR, statement->line, "Cannot assign to %s\n",
+                 statement->value.assignment->symbol);
     }
     if (!compare_types(symbol_buffer->data.var->type, type) &&
         !implicitly_convert(symbol_buffer->data.var->type, type,
                             &statement->value.assignment->value)) {
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, statement->line,
+                 "Cannot assign %s to a variable of type %s\n",
+                 stringify_type(type),
+                 stringify_type(symbol_buffer->data.var->type));
     }
+
     if (next != NULL) {
       return analyze_statements(next);
     } else {
       if (compare_types(expected_type, UnitExpr)) {
         return UnitExpr;
       } else {
-        error_exit(TYPE_ERR);
+        error_line(TYPE_ERR, statement->line,
+                   "This block cannot end with an assigment\n");
       }
     }
   case ConditionalStmt:
     type = infer_expression_type(statement->value.conditional->condition);
     if (!compare_types(BooleanExpr, type)) {
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, statement->line,
+                 "If statement condition must be of type Boolean\n");
     }
 
     bool both_branches_unit = false;
@@ -725,22 +734,32 @@ ExpressionType analyze_statements(Statement *statement) {
     if (next != NULL) {
       return analyze_statements(next);
     } else {
-      if (expected_type == UnitExpr || returns_early(statement) ||
-          (expected_type == UnknownExpr && both_branches_unit)) {
-        return UnitExpr;
+      if (is_function_scope(current_scope)) {
+        if (expected_type == UnitExpr || returns_early(statement) ||
+            (expected_type == UnknownExpr && both_branches_unit)) {
+          return UnitExpr;
+        } else {
+          error_line(TYPE_ERR, statement->line,
+                     "\nAn if statement is allowed to be at the end of a "
+                     "function body only if:\n"
+                     "  - the function returns Unit\n"
+                     "  - or all branches return early\n"
+                     "  - or all branches evaluate to Unit\n");
+        }
       } else {
-        fprintf(stderr, "An if statement is allowed to be at the end of a "
-                        "function body only if:\n"
-                        "  - the function returns Unit\n"
-                        "  - all branches return early\n"
-                        "  - all branches evaluate to Unit\n");
-        error_exit(TYPE_ERR);
+        if (compare_types(expected_type, UnitExpr)) {
+          return UnitExpr;
+        } else {
+          error_line(TYPE_ERR, statement->line,
+                     "This block cannot end with an if statement\n");
+        }
       }
     }
   case WhileStmt:
     type = infer_expression_type(statement->value.whileStmt->condition);
     if (!compare_types(BooleanExpr, type)) {
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, statement->line,
+                 "Loop condition must be of type Boolean\n");
     }
 
     analyze_block(statement->value.whileStmt->body, UnknownExpr, NULL);
@@ -751,22 +770,23 @@ ExpressionType analyze_statements(Statement *statement) {
       if (compare_types(expected_type, UnitExpr)) {
         return UnitExpr;
       } else {
-        error_exit(TYPE_ERR);
+        error_line(TYPE_ERR, statement->line,
+                   "This block cannot end with a loop\n");
       }
     }
   case ReturnStmt:
     expected_type = get_expected_return();
     if (expected_type == UnknownExpr) {
-      fprintf(stderr, "Return statements are only allowed in functions that "
-                      "have an explicit return type\n");
-      error_exit(TYPE_ERR);
+      error_line(TYPE_ERR, statement->line,
+                 "Return statements are only allowed in functions that "
+                 "have an explicit return type\n");
     }
 
     if (statement->value.returnStmt->value == NULL) {
       if (expected_type != UnitExpr) {
-        fprintf(stderr,
-                "Bare return is only allowed in functions that return Unit\n");
-        error_exit(TYPE_ERR);
+        error_line(
+            TYPE_ERR, statement->line,
+            "Bare return is only allowed in functions that return Unit\n");
       } else {
         type = UnitExpr;
       }
@@ -777,16 +797,16 @@ ExpressionType analyze_statements(Statement *statement) {
                                &statement->value.returnStmt->value)) {
           type = expected_type;
         } else {
-          fprintf(stderr, "Expected %s, but returned %s\n",
-                  stringify_type(expected_type), stringify_type(type));
-          error_exit(TYPE_ERR);
+          error_line(TYPE_ERR, statement->line,
+                     "Expected %s, but returned %s\n",
+                     stringify_type(expected_type), stringify_type(type));
         }
       }
     }
 
     if (next != NULL) {
-      // TODO: statement position metadata
-      fprintf(stderr, "Unreachable code after return\n");
+      fprintf(stderr, "Unreachable code after return on line %u\n",
+              statement->line);
       analyze_statements(next);
     } else {
       if (is_function_scope(current_scope)) {
@@ -801,7 +821,8 @@ ExpressionType analyze_statements(Statement *statement) {
       if (compare_types(expected_type, type)) {
         return UnitExpr;
       } else {
-        error_exit(TYPE_ERR);
+        error_line(TYPE_ERR, statement->line,
+                   "This block cannot end with a return\n");
       }
     }
   }
@@ -816,8 +837,8 @@ void insert_params(FnParam *params, uint32_t scope_id) {
   }
 
   if (params->dec.type == UnknownExpr) {
-    fprintf(stderr, "Function parameter %s must have a known type\n",
-            params->dec.symbol);
+    fprintf(stderr, "Function parameter %s of %s must have a known type\n",
+            params->dec.symbol, current_fn->id);
     error_exit(TYPE_ERR);
   }
 
@@ -939,6 +960,7 @@ void analyze_program(Program *program) {
   analyze_functions(program->functions);
 
   if (get_main() == NULL) {
+    fprintf(stderr, "Missing @main function\n");
     error_exit(MISSING_ERR);
   }
 

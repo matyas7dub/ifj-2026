@@ -14,7 +14,7 @@ typedef struct SStackItem {
   StackItemType type;
   TokenType token_type;
   Expression *ast_node;
-  char *attribute;
+  Token *token;
   bool is_unary;
 } StackItem;
 

@@ -31,7 +31,12 @@
 void error_exit(int exit_code) __attribute__((noreturn));
 
 // error_exit with pretty error messages
-void error_at(int exit_code, uint32_t line, uint32_t column, char *msg, ...);
+void error_at(int exit_code, uint32_t line, uint32_t column, const char *msg,
+              ...) __attribute__((noreturn));
+
+// error_exit with pretty error messages (without column pointer)
+void error_line(int exit_code, uint32_t line, const char *msg, ...)
+    __attribute__((noreturn));
 
 // Bezpecne uvolni vsetku registrovanu pamat a ukonci program s danym exit kodom
 // Exit kody podla IFJ26: 1 = lexikalna chyba, 2 = syntakticka chyba, 99 =
@@ -41,7 +46,12 @@ void _error_exit(int exit_code) __attribute__((noreturn));
 void _error_header(char *file, int line);
 
 // error_exit with pretty error messages
-void _error_at(int exit_code, uint32_t line, uint32_t column, char *msg, ...);
+void _error_at(int exit_code, uint32_t line, uint32_t column, const char *msg,
+               ...) __attribute__((noreturn));
+
+// error_exit with pretty error messages (without column pointer)
+void _error_line(int exit_code, uint32_t line, const char *msg, ...)
+    __attribute__((noreturn));
 
 #define error_exit(code)                                                       \
   do {                                                                         \
@@ -55,6 +65,12 @@ void _error_at(int exit_code, uint32_t line, uint32_t column, char *msg, ...);
   do {                                                                         \
     _error_header((char *)__FILE__, __LINE__);                                 \
     _error_at(exit_code, line, column, msg __VA_OPT__(, ) __VA_ARGS__);        \
+  } while (0)
+
+#define error_line(exit_code, line, msg, ...)                                  \
+  do {                                                                         \
+    _error_header((char *)__FILE__, __LINE__);                                 \
+    _error_line(exit_code, line, msg __VA_OPT__(, ) __VA_ARGS__);              \
   } while (0)
 
 #define unimplemented()                                                        \

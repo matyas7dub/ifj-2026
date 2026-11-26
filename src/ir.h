@@ -120,7 +120,7 @@ IROperand ir_operand_label(uint32_t id);
 IROperand ir_operand_unit(void);
 
 /* Add instruction to program */
-bool ir_emit(IRProgram *program, IRInstruction instruction);
+void ir_emit(IRProgram *program, IRInstruction instruction);
 
 /* Helper functions */
 const char *ir_opcode_to_string(IROpcode opcode);
