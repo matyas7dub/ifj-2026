@@ -1,6 +1,10 @@
 // Autor: xhankod00
 #include <stdio.h>
 
+#include "src/codegen.h"
+#include "src/input.h"
+#include "src/ir.h"
+#include "src/ir_generator.h"
 #include "src/callers.h"
 #include "src/parser.h"
 #include "src/scanner.h"
@@ -27,6 +31,23 @@ int main() {
   init_callers();
   analyze_program(program_tree);
 
+  IRProgram *ir = ir_create();
+  if (ir == NULL) {
+    fprintf(stderr, "Nepodarilo se vytvorit IR.\n");
+    return 99;
+  }
+
+  if (!ir_generate_program(ir, program_tree)) {
+    fprintf(stderr, "IR generation failed.\n");
+    ir_free(ir);
+    return 99;
+  }
+
+  if (!generate_target_code(ir, stdout)) {
+    return 99;
+  }
+
+  ir_free(ir);
   free_callers();
   free_symtable();
   free_program(program_tree);
