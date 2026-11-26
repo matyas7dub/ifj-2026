@@ -3,8 +3,8 @@
  * Author: xhankod00
  */
 
-#include "scanner.h"
 #include "error.h"
+#include "scanner.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -73,6 +73,7 @@ typedef struct {
   bool found_indent;
   int space_count;
   bool line_has_token;
+  bool after_identifier;
   char *lexeme;
   size_t lenght;
   size_t capacity;
@@ -119,7 +120,6 @@ static const KeywordMap keywords[] = {{"def", KEYWORD_DEF},
                                       {"String", KEYWORD_STRING},
                                       {"true", KEYWORD_TRUE},
                                       {"false", KEYWORD_FALSE},
-                                      {"null", KEYWORD_NULL},
                                       {NULL, 0}};
 
 // Set up the input buffer
@@ -163,6 +163,7 @@ static void lexer_push_back(LexicalData *data, int c) {
 static void lexer_newline(LexicalData *data) {
   data->current_line++;
   data->current_column = 1;
+  data->after_identifier = false;
 }
 
 static void lexer_begin_line(LexicalData *data) {
@@ -177,6 +178,7 @@ static void lexer_accept_at(LexicalData *data, TokenType type, char *attribute,
   data->token->line = (uint32_t)line;
   data->token->column = (uint32_t)column;
   data->token->attribute = attribute;
+  data->after_identifier = (type == TOKEN_IDENTIFIER);
   data->state = ACCEPT;
 }
 
@@ -282,7 +284,7 @@ static int hex_value(int c) {
 static void finish_identifier(LexicalData *data) {
   char *lexeme = lexeme_take(data);
   TokenType type = resolve_keyword(lexeme);
-  if (type == TOKEN_IDENTIFIER || type == KEYWORD_NULL) {
+  if (type == TOKEN_IDENTIFIER) {
     lexer_accept(data, TOKEN_IDENTIFIER, lexeme);
   } else {
     free(lexeme);
@@ -512,6 +514,14 @@ static void get_token(LexicalData *data, Token *token) {
           data->state = MAIN;
           break;
         case '(':
+          if (!data->after_identifier) {
+            int next = lexer_next(data);
+            if (next == ')') {
+              lexer_accept(data, LITERAL_UNIT, NULL);
+              break;
+            }
+            lexer_push_back(data, next);
+          }
           lexer_accept(data, SYMBOL_OPENING_ROUND_BRACKET, NULL);
           break;
         case ')':
@@ -933,9 +943,6 @@ static void get_token(LexicalData *data, Token *token) {
 
     case ACCEPT:
       return;
-
-    default:
-      error_exit(INTERNAL_ERR);
     }
   }
 }
@@ -1049,8 +1056,6 @@ char *stringify_token(TokenType type) {
     return "`true`";
   case KEYWORD_FALSE:
     return "`false`";
-  case KEYWORD_NULL:
-    return "`null`";
 
   case SYMBOL_MINUS:
     return "`-`";
@@ -1107,6 +1112,8 @@ char *stringify_token(TokenType type) {
     return "boolean";
   case LITERAL_DOUBLE:
     return "double";
+  case LITERAL_UNIT:
+    return "unit";
 
   case TOKEN_IDENTIFIER:
     return "identifier";

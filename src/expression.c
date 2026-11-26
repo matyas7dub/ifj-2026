@@ -100,9 +100,9 @@ int map_token_to_index(TokenType type) {
   case LITERAL_DOUBLE:
   case LITERAL_STRING:
   case LITERAL_BOOLEAN:
+  case LITERAL_UNIT:
   case KEYWORD_TRUE:
   case KEYWORD_FALSE:
-  case KEYWORD_NULL:
     return PREC_OPERAND;
 
   case TOKEN_EOF:
@@ -743,7 +743,7 @@ Expression *create_leaf_expression(StackItem item) {
     node->kind = BoolLiteral;
     break;
 
-  case KEYWORD_NULL:
+  case LITERAL_UNIT:
     node->kind = UnitLiteral;
     break;
 
@@ -759,8 +759,6 @@ Expression *create_leaf_expression(StackItem item) {
       text = "true";
     } else if (item.token_type == KEYWORD_FALSE) {
       text = "false";
-    } else if (item.token_type == KEYWORD_NULL) {
-      text = "null";
     }
   }
 
