@@ -1,9 +1,9 @@
-double 0d
-double 1D
-double 1_000d
+double 0
+double 1
+double 1000
 double 1.0
 double 0.5
-double 3.14_159
+double 3.14159
 double 1e5
 double 1E5
 double 1e+5

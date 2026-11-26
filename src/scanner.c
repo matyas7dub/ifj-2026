@@ -3,8 +3,8 @@
  * Author: xhankod00
  */
 
-#include "scanner.h"
 #include "error.h"
+#include "scanner.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -382,25 +382,22 @@ static void finish_number(LexicalData *data) {
   }
 
   // strtod does not accept separators or the d/D suffix.
-  char *normalized = checked_malloc(length + 1);
-  size_t normalized_length = 0;
+  size_t write_index = 0;
   for (size_t i = 0; i < length - suffix_length; i++) {
-    if (lexeme[i] != '_') {
-      normalized[normalized_length++] = lexeme[i];
+    if (lexeme[i] != '_' && lexeme[i] != 'd' && lexeme[i] != 'D') {
+      lexeme[write_index++] = lexeme[i];
     }
   }
-  normalized[normalized_length] = '\0';
+  lexeme[write_index] = '\0';
 
   char *end = NULL;
   errno = 0;
-  strtod(normalized, &end);
-  if (end == normalized || *end != '\0' || errno == ERANGE) {
-    free(normalized);
+  strtod(lexeme, &end);
+  if (end == lexeme || *end != '\0' || errno == ERANGE) {
     free(lexeme);
     number_error(data, true);
   }
 
-  free(normalized);
   lexer_accept(data, LITERAL_DOUBLE, lexeme);
 }
 
