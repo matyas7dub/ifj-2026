@@ -1,29 +1,18 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
 
+#include "error.h"
 #include "ir.h"
-
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define IR_INITIAL_CAPACITY 16
-
-// Copies string
-static char *ir_strdup(const char *str) {
-  if (str == NULL) {
-    return NULL;
-  }
-
-  size_t length = strlen(str) + 1;
-  char *copy = malloc(length);
-
-  if (copy == NULL) {
-    return NULL;
-  }
-
-  memcpy(copy, str, length);
-  return copy;
-}
 
 // Frees operand
 static void ir_operand_free(IROperand *operand) {
@@ -49,9 +38,9 @@ static void ir_operand_free(IROperand *operand) {
 }
 
 // Copies operand
-static bool ir_operand_copy(IROperand *dest, const IROperand *src) {
+static void ir_operand_copy(IROperand *dest, const IROperand *src) {
   if (dest == NULL || src == NULL) {
-    return false;
+    error_exit(ASSERTION_ERR);
   }
 
   *dest = *src;
@@ -59,32 +48,22 @@ static bool ir_operand_copy(IROperand *dest, const IROperand *src) {
   switch (src->kind) {
   case IR_OPERAND_VARIABLE:
   case IR_OPERAND_FUNCTION:
-    dest->value.name = ir_strdup(src->value.name);
-
-    if (src->value.name != NULL && dest->value.name == NULL) {
-      return false;
-    }
+    dest->value.name = checked_strdup(src->value.name);
     break;
 
   case IR_OPERAND_STRING:
-    dest->value.string_value = ir_strdup(src->value.string_value);
-
-    if (src->value.string_value != NULL && dest->value.string_value == NULL) {
-      return false;
-    }
+    dest->value.string_value = checked_strdup(src->value.string_value);
     break;
 
   default:
     break;
   }
-
-  return true;
 }
 
 // Reallocs IR size
-static bool ir_realloc(IRProgram *program) {
+static void ir_realloc(IRProgram *program) {
   if (program == NULL) {
-    return false;
+    error_exit(ASSERTION_ERR);
   }
 
   uint32_t new_capacity =
@@ -92,38 +71,22 @@ static bool ir_realloc(IRProgram *program) {
 
   if (new_capacity == 0 ||
       (uint64_t)new_capacity * sizeof(IRInstruction) > SIZE_MAX) {
-    return false;
+    fprintf(stderr, "IR program capacity overflow\n");
+    error_exit(INTERNAL_ERR);
   }
 
-  IRInstruction *new_instructions = realloc(
+  program->instructions = checked_realloc(
       program->instructions, (size_t)new_capacity * sizeof(IRInstruction));
-
-  if (new_instructions == NULL) {
-    return false;
-  }
-
-  program->instructions = new_instructions;
   program->capacity = new_capacity;
-
-  return true;
 }
 
 // Creates IR of the program
 IRProgram *ir_create(void) {
-  IRProgram *program = calloc(1, sizeof(IRProgram));
-
-  if (program == NULL) {
-    return NULL;
-  }
+  IRProgram *program = checked_calloc(1, sizeof(IRProgram));
 
   program->capacity = IR_INITIAL_CAPACITY;
   program->instructions =
-      malloc((size_t)program->capacity * sizeof(IRInstruction));
-
-  if (program->instructions == NULL) {
-    free(program);
-    return NULL;
-  }
+      checked_malloc((size_t)program->capacity * sizeof(IRInstruction));
 
   program->count = 0;
   program->next_temp = 1;
@@ -152,16 +115,26 @@ void ir_free(IRProgram *program) {
 
 // Generate ids for labels and variables
 uint32_t ir_new_temp(IRProgram *program) {
-  if (program == NULL || program->next_temp == UINT32_MAX) {
-    return UINT32_MAX;
+  if (program == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  if (program->next_temp == UINT32_MAX) {
+    fprintf(stderr, "IR temporary id space exhausted\n");
+    error_exit(INTERNAL_ERR);
   }
 
   return program->next_temp++;
 }
 
 uint32_t ir_new_label(IRProgram *program) {
-  if (program == NULL || program->next_label == UINT32_MAX) {
-    return UINT32_MAX;
+  if (program == NULL) {
+    error_exit(ASSERTION_ERR);
+  }
+
+  if (program->next_label == UINT32_MAX) {
+    fprintf(stderr, "IR label id space exhausted\n");
+    error_exit(INTERNAL_ERR);
   }
 
   return program->next_label++;
@@ -206,15 +179,13 @@ IROperand ir_operand_function(const char *name) {
 IROperand ir_operand_unit(void) { return (IROperand){.kind = IR_OPERAND_UNIT}; }
 
 // Add instructions
-bool ir_emit(IRProgram *program, IRInstruction instruction) {
+void ir_emit(IRProgram *program, IRInstruction instruction) {
   if (program == NULL) {
-    return false;
+    error_exit(ASSERTION_ERR);
   }
 
   if (program->count >= program->capacity) {
-    if (!ir_realloc(program)) {
-      return false;
-    }
+    ir_realloc(program);
   }
 
   IRInstruction copy = {.opcode = instruction.opcode,
@@ -222,28 +193,11 @@ bool ir_emit(IRProgram *program, IRInstruction instruction) {
                         .arg1 = ir_operand_none(),
                         .arg2 = ir_operand_none()};
 
-  if (!ir_operand_copy(&copy.result, &instruction.result)) {
-    goto error;
-  }
-
-  if (!ir_operand_copy(&copy.arg1, &instruction.arg1)) {
-    goto error;
-  }
-
-  if (!ir_operand_copy(&copy.arg2, &instruction.arg2)) {
-    goto error;
-  }
+  ir_operand_copy(&copy.result, &instruction.result);
+  ir_operand_copy(&copy.arg1, &instruction.arg1);
+  ir_operand_copy(&copy.arg2, &instruction.arg2);
 
   program->instructions[program->count++] = copy;
-
-  return true;
-
-error:
-  ir_operand_free(&copy.result);
-  ir_operand_free(&copy.arg1);
-  ir_operand_free(&copy.arg2);
-
-  return false;
 }
 
 // Opcode to string

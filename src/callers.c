@@ -1,6 +1,15 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "bvs.h"
 #include "callers.h"
 #include "error.h"
+#include <stdlib.h>
+#include <string.h>
 
 static BVSNodePtr callers = NULL;
 
@@ -26,10 +35,7 @@ BVSNodePtr get_caller_tree(char *caller) {
   BVSNodePtr tree = bvs_search(callers, caller);
   if (tree == NULL) {
     // yes, this allocates a bvs_node**
-    BVSNodePtr *caller_tree = malloc(sizeof(BVSNodePtr));
-    if (caller_tree == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
+    BVSNodePtr *caller_tree = checked_malloc(sizeof(BVSNodePtr));
 
     bvs_init(caller_tree);
 

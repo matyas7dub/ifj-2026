@@ -1,3 +1,10 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
+
 #ifndef EXPRESSION_H
 #define EXPRESSION_H
 
@@ -72,6 +79,7 @@ typedef union UExpressionValue {
 struct SExpression {
   ExpressionKind kind;
   ExpressionValue data;
+  uint32_t line;
 };
 
 const char *expression_kind_to_string(ExpressionKind kind);
@@ -87,11 +95,12 @@ Expression *parse_expression_maybe(void);
 Expression *create_leaf_expression(StackItem item);
 
 /* Creates an expression with a unary operator */
-Expression *create_unary_expression(TokenType op, Expression *operand);
+Expression *create_unary_expression(TokenType op, Expression *operand,
+                                    uint32_t line);
 
 /* Creates an expression with a binary operator */
 Expression *create_binary_expression(TokenType op, Expression *left,
-                                     Expression *right);
+                                     Expression *right, uint32_t line);
 
 /* Deallocates expression memory */
 void free_expression(Expression *node);

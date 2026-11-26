@@ -47,6 +47,25 @@ def load_cases(relative_dir: str):
     return cases
 
 
+def load_e2e_cases():
+    """Collect test cases from test/cases/e2e/ for use with parametrize."""
+    directory = TEST_DIR / "cases" / "e2e"
+    cases = []
+    for src in sorted(directory.glob("*.ifj")):
+        code_file = src.with_suffix(".code")
+        expected_code = int(code_file.read_text().strip()) if code_file.exists() else 0
+        cases.append(
+            pytest.param(
+                src,
+                src.with_suffix(".in"),
+                src.with_suffix(".out"),
+                expected_code,
+                id=src.stem,
+            )
+        )
+    return cases
+
+
 def diff_out(expected: str, run: subprocess.CompletedProcess) -> None:
     """Compare program stdout to the expected text; raise a compact diff.
 
@@ -136,7 +155,7 @@ def run_program(
     """
     result = subprocess.run(
         wrap_command(binary, args),
-        input=src.read_text(encoding="utf-8"),
+        input=src.read_text(encoding="utf-8") if src.exists() else "",
         capture_output=True,
         text=True,
         timeout=MEMCHECK_TIMEOUT if MEMCHECK else RUN_TIMEOUT,
@@ -145,7 +164,4 @@ def run_program(
     if MEMCHECK:
         check_leaks(binary, result)
 
-    assert result.returncode == 0 or result.stdout == "", (
-        "Non-zero return codes mustn't write to stdout"
-    )
     return result

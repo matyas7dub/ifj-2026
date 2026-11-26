@@ -1,4 +1,9 @@
-// Autor: xhankod00
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
+ */
 
 #ifndef IFJ_2026_SCANNER_H
 #define IFJ_2026_SCANNER_H
@@ -32,7 +37,6 @@ typedef enum {
   KEYWORD_STRING,    // String
   KEYWORD_TRUE,      // true
   KEYWORD_FALSE,     // false
-  KEYWORD_NULL,      // null
 
   // SYMBOLS
   SYMBOL_MINUS,                   // -
@@ -64,6 +68,7 @@ typedef enum {
   LITERAL_INT,     // 123
   LITERAL_BOOLEAN, // true, false
   LITERAL_DOUBLE,  // 123.0
+  LITERAL_UNIT,    // ()
 
   // OTHER TOKENS
   TOKEN_IDENTIFIER, // function name for example

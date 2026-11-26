@@ -6,4 +6,4 @@ def f(): Unit =
  var s = "hello world"
  var t = true
  var v = false
- var n = null
+ var n = ()

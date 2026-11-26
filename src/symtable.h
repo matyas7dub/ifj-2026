@@ -1,10 +1,16 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
 #include "bvs.h"
 #include "expression.h"
 #include "parser.h"
-
 #include <stdbool.h>
 #include <stdint.h>
 

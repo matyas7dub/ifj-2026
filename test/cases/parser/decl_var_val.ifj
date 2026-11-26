@@ -7,4 +7,4 @@ def f(): Unit =
  val d: Double = 1.5
  var e: String = "hello world"
  var t = true
- var n = null
+ var n = ()

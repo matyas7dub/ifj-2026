@@ -1,10 +1,16 @@
-#include <stdlib.h>
-#include <string.h>
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ *          xohnut01 - Martin Ohnút
+ */
 
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
 #include "scanner.h"
+#include <stdlib.h>
 
 static Token *token_ptr;
 static uint32_t tokens_count;
@@ -24,19 +30,15 @@ void assert_line(Token *token) {
   switch (line_cmp) {
   case Equal:
     if (token->line != anchored_line) {
-      if (token->line > anchored_line) {
-        fprintf(stderr, "Unexpected newline on line %i\n", anchored_line);
-      }
-      // I don't think it can be less
-
-      error_exit(SYNTAX_ERR);
+      // I don't think it can be anything else
+      error_line(SYNTAX_ERR, anchored_line, "Unexpected newline on line %i\n",
+                 anchored_line);
     }
     break;
   case Greater:
     if (token->line <= anchored_line) {
       error_at(SYNTAX_ERR, token->line, token->column,
                "Expected newline, got %s\n", stringify_token(token->type));
-      error_exit(SYNTAX_ERR);
     }
     __attribute__((fallthrough));
   case GreaterEqual:
@@ -116,14 +118,6 @@ Token *peek_nth_token(uint32_t n) {
   return t;
 }
 
-void *checked_malloc(long size) {
-  void *allocation = malloc(size);
-  if (allocation == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
-  return allocation;
-}
-
 void assert_token_type(Token *token, TokenType expected) {
   if (token->type != expected) {
     error_at(SYNTAX_ERR, token->line, token->column, "Expected %s got %s\n",
@@ -142,6 +136,8 @@ ExpressionType parse_type() {
     return StringExpr;
   case KEYWORD_UNIT:
     return UnitExpr;
+  case KEYWORD_BOOLEAN:
+    return BooleanExpr;
   default:
     error_at(SYNTAX_ERR, token->line, token->column,
              "Expected one of `Int`, `Double`, `String`, `Unit` got %s\n",
@@ -222,7 +218,9 @@ void free_statements(Statement *data) {
   case ConditionalStmt:
     free_expression(data->value.conditional->condition);
     free_statement_block(data->value.conditional->true_branch);
-    free_statement_block(data->value.conditional->false_branch);
+    if (data->value.conditional->false_branch != NULL) {
+      free_statement_block(data->value.conditional->false_branch);
+    }
     free(data->value.conditional);
     break;
   case WhileStmt:
@@ -264,7 +262,7 @@ Statement *parse_declaration() {
 
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = strdup(token->attribute);
+  char *id = checked_strdup(token->attribute);
   ExpressionType type = parse_maybe_type();
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
@@ -282,7 +280,7 @@ Statement *parse_declaration() {
 Statement *parse_assignment() {
   Token *id_token = next_token();
   assert_token_type(id_token, TOKEN_IDENTIFIER);
-  char *id = strdup(id_token->attribute);
+  char *id = checked_strdup(id_token->attribute);
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
 
@@ -302,8 +300,19 @@ Statement *parse_if() {
   assert_token_type(next_token(), KEYWORD_THEN);
   line_cmp = Greater;
   StatementBlock *true_body = parse_statement_block();
-  assert_token_type(next_token(), KEYWORD_ELSE);
-  StatementBlock *false_body = parse_statement_block();
+  StatementBlock *false_body = NULL;
+  if (peek_token()->type == KEYWORD_ELSE) {
+    next_token();
+    if (peek_token()->type == KEYWORD_IF) {
+      StatementBlock *block = checked_malloc(sizeof(StatementBlock));
+      block->scope_id = 0;
+      block->eval_type = UnknownExpr;
+      block->statements = parse_if();
+      false_body = block;
+    } else {
+      false_body = parse_statement_block();
+    }
+  }
 
   Statement *stmt;
   Conditional *ifStmt;
@@ -348,28 +357,36 @@ Statement *parse_expression_stmt() {
 }
 
 Statement *parse_statement() {
-  switch (peek_token()->type) {
+  Token *token = peek_token();
+  Statement *stmt;
+  switch (token->type) {
   case KEYWORD_VAR:
   case KEYWORD_VAL:
-    return parse_declaration();
+    stmt = parse_declaration();
+    break;
   case TOKEN_IDENTIFIER:
     if (peek_nth_token(1) != NULL && peek_nth_token(1)->type == SYMBOL_ASSIGN) {
-      return parse_assignment();
+      stmt = parse_assignment();
     } else {
-      return parse_expression_stmt();
+      stmt = parse_expression_stmt();
     }
+    break;
   case KEYWORD_IF:
-    return parse_if();
+    stmt = parse_if();
+    break;
   case KEYWORD_WHILE:
-    return parse_while();
+    stmt = parse_while();
+    break;
   case KEYWORD_RETURN:
-    return parse_return();
+    stmt = parse_return();
+    break;
   default:
-    return parse_expression_stmt();
+    stmt = parse_expression_stmt();
+    break;
   }
 
-  // unreachable
-  error_exit(INTERNAL_ERR);
+  stmt->line = token->line;
+  return stmt;
 }
 
 StatementBlock *parse_statement_block() {
@@ -442,7 +459,7 @@ FnParam *parse_params() {
     tail->next = NULL;
 
     assert_token_type(token, TOKEN_IDENTIFIER);
-    param->dec.symbol = strdup(token->attribute);
+    param->dec.symbol = checked_strdup(token->attribute);
 
     token = next_token();
     assert_token_type(token, SYMBOL_DOUBLE_DOTS);
@@ -490,7 +507,7 @@ FnDef *parse_fn_def() {
   assert_token_type(token, KEYWORD_DEF);
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = strdup(token->attribute);
+  char *id = checked_strdup(token->attribute);
 
   FnParam *params = parse_params();
   ExpressionType return_type = parse_maybe_type();

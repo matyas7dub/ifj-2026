@@ -1,11 +1,12 @@
 /*
- * Lexical analysis for IFJ26
- * Author: xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
  */
 
-#include "scanner.h"
 #include "error.h"
-
+#include "scanner.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -73,6 +74,7 @@ typedef struct {
   bool found_indent;
   int space_count;
   bool line_has_token;
+  bool after_identifier;
   char *lexeme;
   size_t lenght;
   size_t capacity;
@@ -119,7 +121,6 @@ static const KeywordMap keywords[] = {{"def", KEYWORD_DEF},
                                       {"String", KEYWORD_STRING},
                                       {"true", KEYWORD_TRUE},
                                       {"false", KEYWORD_FALSE},
-                                      {"null", KEYWORD_NULL},
                                       {NULL, 0}};
 
 // Set up the input buffer
@@ -163,6 +164,7 @@ static void lexer_push_back(LexicalData *data, int c) {
 static void lexer_newline(LexicalData *data) {
   data->current_line++;
   data->current_column = 1;
+  data->after_identifier = false;
 }
 
 static void lexer_begin_line(LexicalData *data) {
@@ -177,6 +179,7 @@ static void lexer_accept_at(LexicalData *data, TokenType type, char *attribute,
   data->token->line = (uint32_t)line;
   data->token->column = (uint32_t)column;
   data->token->attribute = attribute;
+  data->after_identifier = (type == TOKEN_IDENTIFIER);
   data->state = ACCEPT;
 }
 
@@ -186,11 +189,7 @@ static void lexer_accept(LexicalData *data, TokenType type, char *attribute) {
 }
 
 static void lexeme_init(LexicalData *data, size_t capacity) {
-  data->lexeme = malloc(capacity);
-  if (data->lexeme == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  }
+  data->lexeme = checked_malloc(capacity);
   data->lenght = 0;
   data->capacity = capacity;
 }
@@ -198,12 +197,7 @@ static void lexeme_init(LexicalData *data, size_t capacity) {
 static void lexeme_append(LexicalData *data, int c) {
   if (data->lenght + 1 >= data->capacity) {
     data->capacity *= 2;
-    char *new_buffer = realloc(data->lexeme, data->capacity);
-    if (new_buffer == NULL) {
-      fprintf(stderr, "Chyba pri realokacii pamate!\n");
-      error_exit(INTERNAL_ERR);
-    }
-    data->lexeme = new_buffer;
+    data->lexeme = checked_realloc(data->lexeme, data->capacity);
   }
   data->lexeme[data->lenght++] = (char)c;
 }
@@ -211,12 +205,7 @@ static void lexeme_append(LexicalData *data, int c) {
 static char *lexeme_take(LexicalData *data) {
   if (data->lenght + 1 >= data->capacity) {
     data->capacity *= 2;
-    char *new_buffer = realloc(data->lexeme, data->capacity);
-    if (new_buffer == NULL) {
-      fprintf(stderr, "Chyba pri realokacii pamate!\n");
-      error_exit(INTERNAL_ERR);
-    }
-    data->lexeme = new_buffer;
+    data->lexeme = checked_realloc(data->lexeme, data->capacity);
   }
   data->lexeme[data->lenght] = '\0';
   char *result = data->lexeme;
@@ -237,8 +226,8 @@ void indent_increase(Indents *indents, int level) {
     indents->top++;
     indents->levels[indents->top] = level;
   } else {
-    fprintf(stderr, "Chyba: prekroceny maximalny level indentu!\n");
-    error_exit(INTERNAL_ERR);
+    fprintf(stderr, "Maximum indentation level exceeded\n");
+    error_exit(ASSERTION_ERR);
   }
 }
 
@@ -247,8 +236,8 @@ void indent_decrease(Indents *indents) {
   if (indents->top > 0) {
     indents->top--;
   } else {
-    fprintf(stderr, "Chyba: pokus o zmensenie indentu pod 0!\n");
-    error_exit(INTERNAL_ERR);
+    fprintf(stderr, "Attempted to decrease indentation below zero\n");
+    error_exit(ASSERTION_ERR);
   }
 }
 
@@ -282,7 +271,7 @@ static int hex_value(int c) {
 static void finish_identifier(LexicalData *data) {
   char *lexeme = lexeme_take(data);
   TokenType type = resolve_keyword(lexeme);
-  if (type == TOKEN_IDENTIFIER || type == KEYWORD_NULL) {
+  if (type == TOKEN_IDENTIFIER) {
     lexer_accept(data, TOKEN_IDENTIFIER, lexeme);
   } else {
     free(lexeme);
@@ -292,13 +281,12 @@ static void finish_identifier(LexicalData *data) {
 
 static void number_error(LexicalData *data, bool is_double) {
   if (is_double) {
-    fprintf(stderr, "Chyba: nespravne desatinne cislo na riadku %d!\n",
-            data->token_line);
+    error_at(LEX_ERR, data->token_line, data->token_column,
+             "Invalid floating point literal\n");
   } else {
-    fprintf(stderr, "Chyba: nespravny integer na riadku %d!\n",
-            data->token_line);
+    error_at(LEX_ERR, data->token_line, data->token_column,
+             "Invalid integer literal\n");
   }
-  error_exit(LEX_ERR);
 }
 
 static void finish_number(LexicalData *data) {
@@ -395,29 +383,22 @@ static void finish_number(LexicalData *data) {
   }
 
   // strtod does not accept separators or the d/D suffix.
-  char *normalized = malloc(length + 1);
-  if (normalized == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  }
-  size_t normalized_length = 0;
+  size_t write_index = 0;
   for (size_t i = 0; i < length - suffix_length; i++) {
-    if (lexeme[i] != '_') {
-      normalized[normalized_length++] = lexeme[i];
+    if (lexeme[i] != '_' && lexeme[i] != 'd' && lexeme[i] != 'D') {
+      lexeme[write_index++] = lexeme[i];
     }
   }
-  normalized[normalized_length] = '\0';
+  lexeme[write_index] = '\0';
 
   char *end = NULL;
   errno = 0;
-  strtod(normalized, &end);
-  if (end == normalized || *end != '\0' || errno == ERANGE) {
-    free(normalized);
+  strtod(lexeme, &end);
+  if (end == lexeme || *end != '\0' || errno == ERANGE) {
     free(lexeme);
     number_error(data, true);
   }
 
-  free(normalized);
   lexer_accept(data, LITERAL_DOUBLE, lexeme);
 }
 
@@ -444,7 +425,8 @@ static void get_token(LexicalData *data, Token *token) {
         break;
       }
       if (c == '\t') {
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->current_line, data->current_column - 1,
+                 "Tab characters are not allowed for indentation\n");
       }
       if (data->found_indent && c == ' ') {
         data->space_count++;
@@ -512,6 +494,14 @@ static void get_token(LexicalData *data, Token *token) {
           data->state = MAIN;
           break;
         case '(':
+          if (!data->after_identifier) {
+            int next = lexer_next(data);
+            if (next == ')') {
+              lexer_accept(data, LITERAL_UNIT, NULL);
+              break;
+            }
+            lexer_push_back(data, next);
+          }
           lexer_accept(data, SYMBOL_OPENING_ROUND_BRACKET, NULL);
           break;
         case ')':
@@ -545,7 +535,8 @@ static void get_token(LexicalData *data, Token *token) {
           lexer_accept(data, SYMBOL_COMMA, NULL);
           break;
         default:
-          error_exit(LEX_ERR);
+          error_at(LEX_ERR, data->token_line, data->token_column,
+                   "Unexpected character `%c`\n", c);
         }
       }
       break;
@@ -569,9 +560,9 @@ static void get_token(LexicalData *data, Token *token) {
           indent_decrease(&data->indents);
         }
         if (indent_current_level(&data->indents) != data->space_count) {
-          fprintf(stderr, "Chyba: nespravny dedent na riadku %d!\n",
-                  data->current_line);
-          error_exit(LEX_ERR);
+          error_line(LEX_ERR, data->current_line,
+                     "Invalid dedent: indentation does not match any outer "
+                     "level\n");
         }
         data->pending_dedents = needed - 1;
         data->line_has_token = true;
@@ -646,7 +637,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING: {
       int c = lexer_next(data);
       if (c == EOF || c == '\n') {
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Unterminated string literal\n");
       }
       if (c == '"') {
         lexer_accept(data, LITERAL_STRING, lexeme_take(data));
@@ -685,7 +677,8 @@ static void get_token(LexicalData *data, Token *token) {
         data->state = STRING_FIRST_HEX;
         break;
       default:
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->current_line, data->current_column - 1,
+                 "Invalid escape sequence\n");
       }
       break;
     }
@@ -693,10 +686,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING_FIRST_HEX: {
       int digit = hex_value(lexer_next(data));
       if (digit < 0) {
-        fprintf(stderr,
-                "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Invalid hexadecimal escape sequence\n");
       }
       data->first_hex_digit = digit;
       data->state = STRING_SECOND_HEX;
@@ -706,10 +697,8 @@ static void get_token(LexicalData *data, Token *token) {
     case STRING_SECOND_HEX: {
       int digit = hex_value(lexer_next(data));
       if (digit < 0) {
-        fprintf(stderr,
-                "Chyba: nespravna hexa escape sekvencia na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Invalid hexadecimal escape sequence\n");
       }
       lexeme_append(data, data->first_hex_digit * 16 + digit);
       data->state = STRING;
@@ -719,8 +708,8 @@ static void get_token(LexicalData *data, Token *token) {
     case MULTILINE_STRING: {
       int c = lexer_next(data);
       if (c == EOF) {
-        fprintf(stderr, "Chyba: neukonceny viacriadkovy string!\n");
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->token_line,
+                   "Unterminated multiline string\n");
       }
       if (c == '\n') {
         lexer_newline(data);
@@ -773,9 +762,7 @@ static void get_token(LexicalData *data, Token *token) {
       LexerState previous_state = data->state;
       int c = lexer_next(data);
       if (c == EOF) {
-        fprintf(stderr, "Chyba: neukonceny blokovy komentar na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->token_line, "Unterminated block comment\n");
       }
       if (c == '\n') {
         data->has_newline_comment = true;
@@ -815,9 +802,8 @@ static void get_token(LexicalData *data, Token *token) {
         data->line_has_token = false;
         data->state = START;
       } else if (c == '\t' || !isspace(c)) {
-        fprintf(stderr, "Chyba po komentari na riadku %d!\n",
-                data->current_line);
-        error_exit(LEX_ERR);
+        error_line(LEX_ERR, data->current_line,
+                   "Unexpected characters after block comment\n");
       }
       break;
     }
@@ -868,18 +854,16 @@ static void get_token(LexicalData *data, Token *token) {
 
     case AND:
       if (lexer_next(data) != '&') {
-        fprintf(stderr, "Chyba: ocakavane && na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `&&`\n");
       }
       lexer_accept(data, SYMBOL_AND, NULL);
       break;
 
     case OR:
       if (lexer_next(data) != '|') {
-        fprintf(stderr, "Chyba: ocakavane || na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `||`\n");
       }
       lexer_accept(data, SYMBOL_OR, NULL);
       break;
@@ -906,9 +890,8 @@ static void get_token(LexicalData *data, Token *token) {
       static const char word[] = "main";
       int c = lexer_next(data);
       if (c != word[data->main_index]) {
-        fprintf(stderr, "Chyba: ocakavane @main na riadku %d!\n",
-                data->token_line);
-        error_exit(LEX_ERR);
+        error_at(LEX_ERR, data->token_line, data->token_column,
+                 "Expected `@main`\n");
       }
       data->main_index++;
       if (word[data->main_index] == '\0') {
@@ -933,9 +916,6 @@ static void get_token(LexicalData *data, Token *token) {
 
     case ACCEPT:
       return;
-
-    default:
-      error_exit(INTERNAL_ERR);
     }
   }
 }
@@ -967,11 +947,7 @@ Tokens get_tokens(String *input_string) {
   Tokens tokens;
   tokens.capacity = 256;
   tokens.length = 0;
-  tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
-  if (tokens.arrayPtr == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  };
+  tokens.arrayPtr = checked_malloc(tokens.capacity * sizeof(Token));
 
   while (true) {
     Token t;
@@ -983,13 +959,8 @@ Tokens get_tokens(String *input_string) {
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
       tokens.capacity = tokens.capacity * 2;
-      Token *new_buffer =
-          realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
-      if (new_buffer == NULL) {
-        fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        error_exit(INTERNAL_ERR);
-      }
-      tokens.arrayPtr = new_buffer;
+      tokens.arrayPtr =
+          checked_realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
     }
 
     if (t.type == TOKEN_EOF) {
@@ -1049,8 +1020,6 @@ char *stringify_token(TokenType type) {
     return "`true`";
   case KEYWORD_FALSE:
     return "`false`";
-  case KEYWORD_NULL:
-    return "`null`";
 
   case SYMBOL_MINUS:
     return "`-`";
@@ -1107,6 +1076,8 @@ char *stringify_token(TokenType type) {
     return "boolean";
   case LITERAL_DOUBLE:
     return "double";
+  case LITERAL_UNIT:
+    return "unit";
 
   case TOKEN_IDENTIFIER:
     return "identifier";

@@ -1,3 +1,10 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #ifndef AST_DUMP_H
 #define AST_DUMP_H
 

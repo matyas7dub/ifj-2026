@@ -1,3 +1,9 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
 
 #ifndef STACK_H
 #define STACK_H
@@ -14,7 +20,7 @@ typedef struct SStackItem {
   StackItemType type;
   TokenType token_type;
   Expression *ast_node;
-  char *attribute;
+  Token *token;
   bool is_unary;
 } StackItem;
 

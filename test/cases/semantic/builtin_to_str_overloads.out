@@ -13,4 +13,4 @@ func run() -> Unit
   var d: String = (FnCall $toStrDouble (DoubleLiteral 1.5))
   var s: String = (FnCall $toStrString (StringLiteral x))
   var b: String = (FnCall $toStrBoolean (BoolLiteral true))
-  var u: String = (FnCall $toStrUnit (UnitLiteral null))
+  var u: String = (FnCall $toStrUnit (UnitLiteral ?))

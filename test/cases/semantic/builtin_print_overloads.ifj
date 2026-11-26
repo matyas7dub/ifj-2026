@@ -6,4 +6,4 @@ def run(): Unit =
  var d = print(1.5)
  var s = print("x")
  var b = print(true)
- var u = print(null)
+ var u = print(())

@@ -1,3 +1,10 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #ifndef SEMANTIC_H
 #define SEMANTIC_H
 

@@ -1,8 +1,11 @@
 /*
- * Vstup pre IFJ26
- * Autor: xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xhankod00 - Dávid Hanko
  */
 
+#include "error.h"
 #include "input.h"
 #include <stddef.h>
 #include <stdio.h>
@@ -12,23 +15,14 @@ String input_string = {0};
 
 String string_malloc(void) {
   size_t size = STRING_DEFAULT_MALLOC;
-  char *str = malloc(sizeof(char) * size);
-  if (str == NULL) {
-    fprintf(stderr, "Chyba pri alokacii stringu.\n");
-    exit(99);
-  }
+  char *str = checked_malloc(sizeof(char) * size);
   String result = {str, 0, size};
   return result;
 }
 
 void string_realloc(String *str) {
   size_t new_capacity = str->capacity * 2;
-  char *new_str = realloc(str->data, sizeof(char) * new_capacity);
-  if (new_str == NULL) {
-    fprintf(stderr, "Chyba pri realokacii stringu.\n");
-    exit(99);
-  }
-  str->data = new_str;
+  str->data = checked_realloc(str->data, sizeof(char) * new_capacity);
   str->capacity = new_capacity;
 }
 

@@ -1,8 +1,16 @@
-#include "symtable.h"
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xsedmim00 - Matyáš Sedmidubský
+ */
+
 #include "bvs.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
+#include "symtable.h"
+#include <stdlib.h>
 #include <string.h>
 
 #define SYMTABLE_INIT_CAP 8
@@ -60,6 +68,10 @@ static FnDef readIntBuiltin = {
 static FnDef readDoubleBuiltin = {
     .id = "readDouble",
     .return_type = DoubleExpr,
+};
+static FnDef readBooleanBuiltin = {
+    .id = "readBoolean",
+    .return_type = BooleanExpr,
 };
 static_param(toStrIntParam, "value", IntExpr, NULL);
 static FnDef toStrIntBuiltin = {
@@ -133,13 +145,13 @@ static FnDef chrBuiltin = {
 };
 
 static FnDef *builtins[] = {
-    &printIntBuiltin,     &printDoubleBuiltin,  &printStringBuiltin,
-    &printUnitBuiltin,    &printBooleanBuiltin, &readLineBuiltin,
-    &readIntBuiltin,      &readDoubleBuiltin,   &toStrIntBuiltin,
-    &toStrDoubleBuiltin,  &toStrStringBuiltin,  &toStrUnitBuiltin,
-    &toStrBooleanBuiltin, &toIntBuiltin,        &toDoubleBuiltin,
-    &strLengthBuiltin,    &subStrBuiltin,       &ordBuiltin,
-    &chrBuiltin};
+    &printIntBuiltin,  &printDoubleBuiltin,  &printStringBuiltin,
+    &printUnitBuiltin, &printBooleanBuiltin, &readLineBuiltin,
+    &readIntBuiltin,   &readDoubleBuiltin,   &readBooleanBuiltin,
+    &toStrIntBuiltin,  &toStrDoubleBuiltin,  &toStrStringBuiltin,
+    &toStrUnitBuiltin, &toStrBooleanBuiltin, &toIntBuiltin,
+    &toDoubleBuiltin,  &strLengthBuiltin,    &subStrBuiltin,
+    &ordBuiltin,       &chrBuiltin};
 
 #define BUILTIN_COUNT (sizeof(builtins) / sizeof(FnDef *))
 
@@ -158,12 +170,8 @@ uint32_t new_scope(uint32_t parent) {
 
   if (id + 1 > table.scope_capacity) {
     table.scope_capacity *= 2;
-    Scope *new_scopes =
-        realloc(table.scopes, sizeof(Scope) * table.scope_capacity);
-    if (new_scopes == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
-    table.scopes = new_scopes;
+    table.scopes =
+        checked_realloc(table.scopes, sizeof(Scope) * table.scope_capacity);
   }
 
   table.scopes[id].parent = parent;
@@ -192,10 +200,7 @@ uint32_t get_scope_depth(uint32_t scope_id) {
 
 void init_symtable() {
   table.scope_capacity = SYMTABLE_INIT_CAP;
-  table.scopes = malloc(table.scope_capacity * sizeof(Scope));
-  if (table.scopes == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  table.scopes = checked_malloc(table.scope_capacity * sizeof(Scope));
 
   // assert that this is the first scope
   if (new_scope(ROOT_SCOPE) != ROOT_SCOPE) {

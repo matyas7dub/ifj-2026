@@ -1,3 +1,10 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
+
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
@@ -100,9 +107,9 @@ int map_token_to_index(TokenType type) {
   case LITERAL_DOUBLE:
   case LITERAL_STRING:
   case LITERAL_BOOLEAN:
+  case LITERAL_UNIT:
   case KEYWORD_TRUE:
   case KEYWORD_FALSE:
-  case KEYWORD_NULL:
     return PREC_OPERAND;
 
   case TOKEN_EOF:
@@ -275,11 +282,7 @@ static char *copy_text(const char *source) {
   }
 
   size_t length = strlen(source) + 1;
-  char *copy = malloc(length);
-
-  if (copy == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  char *copy = checked_malloc(length);
 
   memcpy(copy, source, length);
   return copy;
@@ -338,7 +341,7 @@ static void push_nonterminal(Stack *stack, Expression *ast) {
   stack_push(stack, (StackItem){.type = STACK_NONTERMINAL,
                                 .token_type = TOKEN_EOF,
                                 .ast_node = ast,
-                                .attribute = NULL,
+                                .token = NULL,
                                 .is_unary = false});
 }
 
@@ -403,8 +406,8 @@ static void parse_reduce(Stack *stack) {
   if (count == 2 && handle[0].type == STACK_TERMINAL && handle[0].is_unary &&
       handle[1].type == STACK_NONTERMINAL && handle[1].ast_node != NULL) {
 
-    Expression *node =
-        create_unary_expression(handle[0].token_type, handle[1].ast_node);
+    Expression *node = create_unary_expression(
+        handle[0].token_type, handle[1].ast_node, handle[0].token->line);
 
     push_nonterminal(stack, node);
     return;
@@ -435,8 +438,9 @@ static void parse_reduce(Stack *stack) {
     }
 
     /* Creates a binary AST node with left and right operands */
-    Expression *node = create_binary_expression(
-        handle[1].token_type, handle[0].ast_node, handle[2].ast_node);
+    Expression *node =
+        create_binary_expression(handle[1].token_type, handle[0].ast_node,
+                                 handle[2].ast_node, handle[1].token->line);
 
     push_nonterminal(stack, node);
     return;
@@ -452,16 +456,11 @@ static Expression *parse_function_call(void) {
     error_exit(SYNTAX_ERR);
   }
 
-  Expression *node = calloc(1, sizeof(Expression));
-  FnCall *call = calloc(1, sizeof(FnCall));
-
-  if (node == NULL || call == NULL) {
-    free(node);
-    free(call);
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
+  FnCall *call = checked_calloc(1, sizeof(FnCall));
 
   node->kind = FunctionCallExpression;
+  node->line = name->line;
   node->data.call = call;
   call->fn = copy_text(name->attribute);
 
@@ -481,10 +480,7 @@ static Expression *parse_function_call(void) {
 
   FnArg *arg_tail = NULL;
   while (true) {
-    FnArg *arg = malloc(sizeof(FnArg));
-    if (arg == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
+    FnArg *arg = checked_malloc(sizeof(FnArg));
     arg->arg = parse_expression();
     arg->next = NULL;
 
@@ -543,7 +539,7 @@ Expression *parse_expression(void) {
   stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                 .token_type = TOKEN_EOF,
                                 .ast_node = NULL,
-                                .attribute = NULL,
+                                .token = NULL,
                                 .is_unary = false});
 
   while (true) {
@@ -568,7 +564,7 @@ Expression *parse_expression(void) {
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                     .token_type = TOKEN_IDENTIFIER,
                                     .ast_node = call,
-                                    .attribute = NULL,
+                                    .token = NULL,
                                     .is_unary = false});
 
       expect_operand = false;
@@ -676,7 +672,7 @@ Expression *parse_expression(void) {
       stack_push(stack, (StackItem){.type = STACK_TERMINAL,
                                     .token_type = token->type,
                                     .ast_node = NULL,
-                                    .attribute = token->attribute,
+                                    .token = token,
                                     .is_unary = unary});
 
       /*
@@ -713,11 +709,7 @@ Expression *parse_expression(void) {
 
 /* Creates leaf expression (literals) */
 Expression *create_leaf_expression(StackItem item) {
-  Expression *node = calloc(1, sizeof(Expression));
-
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
   /* Assign literal type */
   switch (item.token_type) {
@@ -743,7 +735,7 @@ Expression *create_leaf_expression(StackItem item) {
     node->kind = BoolLiteral;
     break;
 
-  case KEYWORD_NULL:
+  case LITERAL_UNIT:
     node->kind = UnitLiteral;
     break;
 
@@ -752,46 +744,39 @@ Expression *create_leaf_expression(StackItem item) {
     error_exit(SYNTAX_ERR);
   }
 
-  const char *text = item.attribute;
+  const char *text = item.token->attribute;
 
   if (text == NULL) {
     if (item.token_type == KEYWORD_TRUE) {
       text = "true";
     } else if (item.token_type == KEYWORD_FALSE) {
       text = "false";
-    } else if (item.token_type == KEYWORD_NULL) {
-      text = "null";
     }
   }
 
+  node->line = item.token->line;
   node->data.text = copy_text(text);
 
   return node;
 }
 
 /* Creates an expression with a unary operator */
-Expression *create_unary_expression(TokenType op, Expression *operand) {
+Expression *create_unary_expression(TokenType op, Expression *operand,
+                                    uint32_t line) {
   if (op != SYMBOL_MINUS && op != SYMBOL_PLUS && op != SYMBOL_NOT) {
     error_exit(SYNTAX_ERR);
   }
 
-  Expression *node = calloc(1, sizeof(Expression));
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  node->line = line;
 
   /* Assign operator */
   node->kind = (op == SYMBOL_MINUS)  ? UnaryNeg
                : (op == SYMBOL_PLUS) ? UnaryPos
                                      : UnaryNot;
 
-  node->data.unary = malloc(sizeof(UnaryExpression));
-
-  if (node->data.unary == NULL) {
-    free(node);
-    error_exit(INTERNAL_ERR);
-  }
+  node->data.unary = checked_malloc(sizeof(UnaryExpression));
 
   node->data.unary->operand = operand;
 
@@ -800,12 +785,10 @@ Expression *create_unary_expression(TokenType op, Expression *operand) {
 
 /* Creates an expression with a binary operator */
 Expression *create_binary_expression(TokenType op, Expression *left,
-                                     Expression *right) {
-  Expression *node = calloc(1, sizeof(Expression));
+                                     Expression *right, uint32_t line) {
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  node->line = line;
 
   /* Assign operator */
   switch (op) {
@@ -862,12 +845,7 @@ Expression *create_binary_expression(TokenType op, Expression *left,
     error_exit(SYNTAX_ERR);
   }
 
-  node->data.binary = malloc(sizeof(BinaryExpression));
-
-  if (node->data.binary == NULL) {
-    free(node);
-    error_exit(INTERNAL_ERR);
-  }
+  node->data.binary = checked_malloc(sizeof(BinaryExpression));
 
   node->data.binary->a = left;
   node->data.binary->b = right;
@@ -879,7 +857,32 @@ Expression *create_binary_expression(TokenType op, Expression *left,
 Expression *parse_expression_maybe(void) {
   TokenType type = peek_token()->type;
 
-  if (type == DEDENT || type == TOKEN_EOF || type == KEYWORD_ELSE) {
+  switch (type) {
+  case SYMBOL_MINUS:
+  case SYMBOL_MULTIPLY:
+  case SYMBOL_PLUS:
+  case SYMBOL_DIVIDE:
+  case SYMBOL_EQUALS:
+  case SYMBOL_NOT_EQUALS:
+  case SYMBOL_NOT:
+  case SYMBOL_AND:
+  case SYMBOL_OR:
+  case SYMBOL_GREATER:
+  case SYMBOL_LESS:
+  case SYMBOL_GREATER_OR_EQUAL:
+  case SYMBOL_LESS_OR_EQUAL:
+  case SYMBOL_OPENING_ROUND_BRACKET:
+  case SYMBOL_CLOSING_ROUND_BRACKET:
+  case LITERAL_STRING:
+  case LITERAL_INT:
+  case LITERAL_BOOLEAN:
+  case LITERAL_DOUBLE:
+  case LITERAL_UNIT:
+  case KEYWORD_TRUE:
+  case KEYWORD_FALSE:
+  case TOKEN_IDENTIFIER:
+    break;
+  default:
     return NULL;
   }
 

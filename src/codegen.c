@@ -1,6 +1,9 @@
 /*
-- Projekt: IFJ26
-- Autor: xlapkam00 & xhankod00
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xlapkam00 - Matej Lapka
+ *          xhankod00 - Dávid Hanko
  */
 
 #include "codegen.h"
@@ -430,15 +433,9 @@ static void translate_instruction(const IRInstruction *instruction,
                      ? strlen(instruction->arg2.value.string_value) * 4 + 16
                      : 256;
 
-  char *res = malloc(res_sz);
-  char *arg1 = malloc(a1_sz);
-  char *arg2 = malloc(a2_sz);
-  if (!res || !arg1 || !arg2) {
-    free(res);
-    free(arg1);
-    free(arg2);
-    return;
-  }
+  char *res = checked_malloc(res_sz);
+  char *arg1 = checked_malloc(a1_sz);
+  char *arg2 = checked_malloc(a2_sz);
 
   translate_operand(&instruction->result, res_sz, res);
   translate_operand(&instruction->arg1, a1_sz, arg1);
@@ -597,9 +594,9 @@ static void translate_instruction(const IRInstruction *instruction,
   free(arg2);
 }
 
-bool generate_target_code(IRProgram *ir, FILE *out_str) {
+void generate_target_code(IRProgram *ir, FILE *out_str) {
   if (ir == NULL || out_str == NULL) {
-    return false;
+    error_exit(ASSERTION_ERR);
   }
 
   helper_id = 0;
@@ -617,6 +614,4 @@ bool generate_target_code(IRProgram *ir, FILE *out_str) {
       hoist_function_variables(ir, i, out_str);
     }
   }
-
-  return true;
 }

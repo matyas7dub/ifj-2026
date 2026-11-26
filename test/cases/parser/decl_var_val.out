@@ -5,4 +5,4 @@ func f() -> Unit
   val d: Double = (DoubleLiteral 1.5)
   var e: String = (StringLiteral hello world)
   var t = (BoolLiteral true)
-  var n = (UnitLiteral null)
+  var n = (UnitLiteral ?)

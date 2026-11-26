@@ -1,9 +1,14 @@
+/*
+ * IFJ Implementace překladače imperativního jazyka IFJ26
+ * Varianta - vv-BVS
+ *
+ * Autoři:  xohnut01 - Martin Ohnút
+ */
 
-#include "stack.h"
 #include "error.h"
-#include "parser.h"
-
 #include "expression.h"
+#include "parser.h"
+#include "stack.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -13,17 +18,8 @@ Stack *stack_init(int capacity) {
     capacity = 20;
   }
 
-  Stack *s = malloc(sizeof(Stack));
-  if (s == NULL) {
-    return NULL;
-  }
-
-  s->items = malloc(sizeof(StackItem) * capacity);
-
-  if (s->items == NULL) {
-    free(s);
-    return NULL;
-  }
+  Stack *s = checked_malloc(sizeof(Stack));
+  s->items = checked_malloc(sizeof(StackItem) * capacity);
 
   s->top = -1;
   s->capacity = capacity;
@@ -50,13 +46,7 @@ void stack_push(Stack *s, StackItem item) {
   if (s->top + 1 >= s->capacity) {
     int new_capacity = s->capacity * 2;
 
-    StackItem *new_items = realloc(s->items, sizeof(StackItem) * new_capacity);
-
-    if (new_items == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
-
-    s->items = new_items;
+    s->items = checked_realloc(s->items, sizeof(StackItem) * new_capacity);
     s->capacity = new_capacity;
   }
 
@@ -118,13 +108,7 @@ void stack_insert_stop(Stack *s) {
   if (s->top + 1 >= s->capacity) {
     int new_capacity = s->capacity * 2;
 
-    StackItem *new_items = realloc(s->items, sizeof(StackItem) * new_capacity);
-
-    if (new_items == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
-
-    s->items = new_items;
+    s->items = checked_realloc(s->items, sizeof(StackItem) * new_capacity);
     s->capacity = new_capacity;
   }
 
@@ -135,7 +119,7 @@ void stack_insert_stop(Stack *s) {
   s->items[terminal_index + 1] = (StackItem){.type = STACK_STOP,
                                              .token_type = TOKEN_EOF,
                                              .ast_node = NULL,
-                                             .attribute = NULL,
+                                             .token = NULL,
                                              .is_unary = false};
 
   s->top++;
