@@ -1,5 +1,6 @@
 
 #include "ir.h"
+#include "error.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -7,23 +8,6 @@
 #include <string.h>
 
 #define IR_INITIAL_CAPACITY 16
-
-// Copies string
-static char *ir_strdup(const char *str) {
-  if (str == NULL) {
-    return NULL;
-  }
-
-  size_t length = strlen(str) + 1;
-  char *copy = malloc(length);
-
-  if (copy == NULL) {
-    return NULL;
-  }
-
-  memcpy(copy, str, length);
-  return copy;
-}
 
 // Frees operand
 static void ir_operand_free(IROperand *operand) {
@@ -59,7 +43,7 @@ static bool ir_operand_copy(IROperand *dest, const IROperand *src) {
   switch (src->kind) {
   case IR_OPERAND_VARIABLE:
   case IR_OPERAND_FUNCTION:
-    dest->value.name = ir_strdup(src->value.name);
+    dest->value.name = checked_strdup(src->value.name);
 
     if (src->value.name != NULL && dest->value.name == NULL) {
       return false;
@@ -67,7 +51,7 @@ static bool ir_operand_copy(IROperand *dest, const IROperand *src) {
     break;
 
   case IR_OPERAND_STRING:
-    dest->value.string_value = ir_strdup(src->value.string_value);
+    dest->value.string_value = checked_strdup(src->value.string_value);
 
     if (src->value.string_value != NULL && dest->value.string_value == NULL) {
       return false;
@@ -95,14 +79,8 @@ static bool ir_realloc(IRProgram *program) {
     return false;
   }
 
-  IRInstruction *new_instructions = realloc(
+  program->instructions = checked_realloc(
       program->instructions, (size_t)new_capacity * sizeof(IRInstruction));
-
-  if (new_instructions == NULL) {
-    return false;
-  }
-
-  program->instructions = new_instructions;
   program->capacity = new_capacity;
 
   return true;
@@ -110,20 +88,11 @@ static bool ir_realloc(IRProgram *program) {
 
 // Creates IR of the program
 IRProgram *ir_create(void) {
-  IRProgram *program = calloc(1, sizeof(IRProgram));
-
-  if (program == NULL) {
-    return NULL;
-  }
+  IRProgram *program = checked_calloc(1, sizeof(IRProgram));
 
   program->capacity = IR_INITIAL_CAPACITY;
   program->instructions =
-      malloc((size_t)program->capacity * sizeof(IRInstruction));
-
-  if (program->instructions == NULL) {
-    free(program);
-    return NULL;
-  }
+      checked_malloc((size_t)program->capacity * sizeof(IRInstruction));
 
   program->count = 0;
   program->next_temp = 1;

@@ -18,10 +18,7 @@ uint32_t get_current_scope() {
   return current_scope->id;
 }
 void push_scope(ExpressionType expected_type) {
-  ScopeStack *head = malloc(sizeof(ScopeStack));
-  if (head == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  ScopeStack *head = checked_malloc(sizeof(ScopeStack));
 
   head->id = new_scope(get_current_scope());
   head->expected_type = expected_type;
@@ -39,10 +36,7 @@ void pop_scope() {
 }
 // pushes the root scope to allow analyzing multiple functions at the same time
 void goto_root_scope() {
-  ScopeStack *head = malloc(sizeof(ScopeStack));
-  if (head == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  ScopeStack *head = checked_malloc(sizeof(ScopeStack));
 
   head->id = ROOT_SCOPE;
   head->prev = current_scope;
@@ -58,10 +52,7 @@ void push_fn(char *id) {
     error_exit(ASSERTION_ERR);
   }
 
-  CallChain *head = malloc(sizeof(CallChain));
-  if (head == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  CallChain *head = checked_malloc(sizeof(CallChain));
 
   head->id = id;
   head->prev = current_fn;
@@ -126,14 +117,10 @@ bool implicitly_convert(ExpressionType strong, ExpressionType weak,
       error_exit(ASSERTION_ERR);
     }
 
-    Expression *conversion_expr = malloc(sizeof(Expression));
-    FnCall *conversion_call = malloc(sizeof(FnCall));
-    char *fn = strdup("$toDouble");
-    FnArg *conversion_arg = malloc(sizeof(FnArg));
-    if (conversion_expr == NULL || conversion_call == NULL || fn == NULL ||
-        conversion_arg == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
+    Expression *conversion_expr = checked_malloc(sizeof(Expression));
+    FnCall *conversion_call = checked_malloc(sizeof(FnCall));
+    char *fn = checked_strdup("$toDouble");
+    FnArg *conversion_arg = checked_malloc(sizeof(FnArg));
 
     conversion_arg->type = weak;
     conversion_arg->arg = *convertable;
@@ -170,19 +157,19 @@ void overload_builtin(char **builtin, FnArg **args) {
 
     switch ((*args)->type) {
     case IntExpr:
-      new_name = strdup("$printInt");
+      new_name = checked_strdup("$printInt");
       break;
     case DoubleExpr:
-      new_name = strdup("$printDouble");
+      new_name = checked_strdup("$printDouble");
       break;
     case StringExpr:
-      new_name = strdup("$printString");
+      new_name = checked_strdup("$printString");
       break;
     case UnitExpr:
-      new_name = strdup("$printUnit");
+      new_name = checked_strdup("$printUnit");
       break;
     case BooleanExpr:
-      new_name = strdup("$printBoolean");
+      new_name = checked_strdup("$printBoolean");
       break;
     case UnknownExpr:
       error_exit(ASSERTION_ERR);
@@ -197,19 +184,19 @@ void overload_builtin(char **builtin, FnArg **args) {
 
     switch ((*args)->type) {
     case IntExpr:
-      new_name = strdup("$toStrInt");
+      new_name = checked_strdup("$toStrInt");
       break;
     case DoubleExpr:
-      new_name = strdup("$toStrDouble");
+      new_name = checked_strdup("$toStrDouble");
       break;
     case StringExpr:
-      new_name = strdup("$toStrString");
+      new_name = checked_strdup("$toStrString");
       break;
     case UnitExpr:
-      new_name = strdup("$toStrUnit");
+      new_name = checked_strdup("$toStrUnit");
       break;
     case BooleanExpr:
-      new_name = strdup("$toStrBoolean");
+      new_name = checked_strdup("$toStrBoolean");
       break;
     case UnknownExpr:
       error_exit(ASSERTION_ERR);
@@ -680,7 +667,7 @@ ExpressionType analyze_statements(Statement *statement) {
     }
     statement->value.declaration->type = type;
 
-    symbol_buffer = malloc(sizeof(Symbol));
+    symbol_buffer = checked_malloc(sizeof(Symbol));
     symbol_buffer->id = statement->value.declaration->symbol;
     symbol_buffer->kind = Variable;
     symbol_buffer->data.var = statement->value.declaration;
@@ -834,10 +821,7 @@ void insert_params(FnParam *params, uint32_t scope_id) {
     error_exit(TYPE_ERR);
   }
 
-  Symbol *sym = malloc(sizeof(Symbol));
-  if (sym == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Symbol *sym = checked_malloc(sizeof(Symbol));
   sym->id = params->dec.symbol;
   sym->kind = Variable;
   sym->data.var = &params->dec;
@@ -869,10 +853,7 @@ void insert_functions(FnDef *fn) {
     return;
   }
 
-  Symbol *sym = malloc(sizeof(Symbol));
-  if (sym == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Symbol *sym = checked_malloc(sizeof(Symbol));
   sym->id = fn->id;
   sym->kind = Function;
   sym->data.fn = fn;

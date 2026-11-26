@@ -5,6 +5,7 @@
  */
 
 #include "bvs.h"
+#include "error.h"
 
 // Function to return the height of a node
 static int get_height(BVSNodePtr node) {
@@ -27,15 +28,8 @@ static int bvs_max(int a, int b) { return (a > b) ? a : b; }
 
 // Function to create a new node, with given key and value.
 static BVSNodePtr create_node(const char *key, void *value) {
-  BVSNodePtr node = (BVSNodePtr)malloc(sizeof(struct bvs_node));
-  if (node == NULL) {
-    return NULL;
-  }
-  node->key = malloc(strlen(key) + 1);
-  if (node->key == NULL) {
-    free(node);
-    return NULL;
-  }
+  BVSNodePtr node = (BVSNodePtr)checked_malloc(sizeof(struct bvs_node));
+  node->key = checked_malloc(strlen(key) + 1);
   strcpy(node->key, key);
 
   node->value = value;
@@ -155,9 +149,6 @@ int bvs_insert(BVSNodePtr *tree, const char *key, void *value) {
 
   if (*tree == NULL) {
     *tree = create_node(key, value);
-    if (*tree == NULL) {
-      return 0;
-    }
     return 1;
   }
 

@@ -3,8 +3,8 @@
  * Author: xhankod00
  */
 
-#include "error.h"
 #include "scanner.h"
+#include "error.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -188,11 +188,7 @@ static void lexer_accept(LexicalData *data, TokenType type, char *attribute) {
 }
 
 static void lexeme_init(LexicalData *data, size_t capacity) {
-  data->lexeme = malloc(capacity);
-  if (data->lexeme == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  }
+  data->lexeme = checked_malloc(capacity);
   data->lenght = 0;
   data->capacity = capacity;
 }
@@ -200,12 +196,7 @@ static void lexeme_init(LexicalData *data, size_t capacity) {
 static void lexeme_append(LexicalData *data, int c) {
   if (data->lenght + 1 >= data->capacity) {
     data->capacity *= 2;
-    char *new_buffer = realloc(data->lexeme, data->capacity);
-    if (new_buffer == NULL) {
-      fprintf(stderr, "Chyba pri realokacii pamate!\n");
-      error_exit(INTERNAL_ERR);
-    }
-    data->lexeme = new_buffer;
+    data->lexeme = checked_realloc(data->lexeme, data->capacity);
   }
   data->lexeme[data->lenght++] = (char)c;
 }
@@ -213,12 +204,7 @@ static void lexeme_append(LexicalData *data, int c) {
 static char *lexeme_take(LexicalData *data) {
   if (data->lenght + 1 >= data->capacity) {
     data->capacity *= 2;
-    char *new_buffer = realloc(data->lexeme, data->capacity);
-    if (new_buffer == NULL) {
-      fprintf(stderr, "Chyba pri realokacii pamate!\n");
-      error_exit(INTERNAL_ERR);
-    }
-    data->lexeme = new_buffer;
+    data->lexeme = checked_realloc(data->lexeme, data->capacity);
   }
   data->lexeme[data->lenght] = '\0';
   char *result = data->lexeme;
@@ -397,11 +383,7 @@ static void finish_number(LexicalData *data) {
   }
 
   // strtod does not accept separators or the d/D suffix.
-  char *normalized = malloc(length + 1);
-  if (normalized == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  }
+  char *normalized = checked_malloc(length + 1);
   size_t normalized_length = 0;
   for (size_t i = 0; i < length - suffix_length; i++) {
     if (lexeme[i] != '_') {
@@ -974,11 +956,7 @@ Tokens get_tokens(String *input_string) {
   Tokens tokens;
   tokens.capacity = 256;
   tokens.length = 0;
-  tokens.arrayPtr = malloc(tokens.capacity * sizeof(Token));
-  if (tokens.arrayPtr == NULL) {
-    fprintf(stderr, "Chyba: nepodarilo sa alokovat pamat!\n");
-    error_exit(INTERNAL_ERR);
-  };
+  tokens.arrayPtr = checked_malloc(tokens.capacity * sizeof(Token));
 
   while (true) {
     Token t;
@@ -990,13 +968,8 @@ Tokens get_tokens(String *input_string) {
     tokens.length++;
     if (tokens.length + 1 >= tokens.capacity) {
       tokens.capacity = tokens.capacity * 2;
-      Token *new_buffer =
-          realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
-      if (new_buffer == NULL) {
-        fprintf(stderr, "Chyba pri realokacii pamate!\n");
-        error_exit(INTERNAL_ERR);
-      }
-      tokens.arrayPtr = new_buffer;
+      tokens.arrayPtr =
+          checked_realloc(tokens.arrayPtr, tokens.capacity * sizeof(Token));
     }
 
     if (t.type == TOKEN_EOF) {

@@ -1,5 +1,6 @@
-#include "expression.h"
 #include "ir_generator.h"
+#include "error.h"
+#include "expression.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -124,11 +125,7 @@ static bool generate_function_call(IRProgram *ir, FnCall *call,
   }
 
   if (arg_count > 0) {
-    arguments = calloc(arg_count, sizeof(IROperand));
-
-    if (arguments == NULL) {
-      return false;
-    }
+    arguments = checked_calloc(arg_count, sizeof(IROperand));
   }
 
   arg_count = 0;

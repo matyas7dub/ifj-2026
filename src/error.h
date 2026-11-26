@@ -6,6 +6,7 @@
 #ifndef IFJ_2026_ERROR_H
 #define IFJ_2026_ERROR_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 
@@ -61,5 +62,11 @@ void _error_at(int exit_code, uint32_t line, uint32_t column, char *msg, ...);
     fprintf(stderr, "%s is unimplemented\n", __func__);                        \
     _error_exit(UNIMPLEMENTED_ERR);                                            \
   } while (0)
+
+// Always return a heap allocation, exit with INTERNAL_ERR otherwise
+void *checked_malloc(size_t size);
+void *checked_calloc(size_t count, size_t size);
+void *checked_realloc(void *ptr, size_t size);
+char *checked_strdup(const char *str);
 
 #endif // IFJ_2026_ERROR_H

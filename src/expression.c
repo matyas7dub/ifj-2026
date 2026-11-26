@@ -1,5 +1,5 @@
-#include "error.h"
 #include "expression.h"
+#include "error.h"
 #include "parser.h"
 #include "scanner.h"
 #include <stdbool.h>
@@ -275,11 +275,7 @@ static char *copy_text(const char *source) {
   }
 
   size_t length = strlen(source) + 1;
-  char *copy = malloc(length);
-
-  if (copy == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  char *copy = checked_malloc(length);
 
   memcpy(copy, source, length);
   return copy;
@@ -452,14 +448,8 @@ static Expression *parse_function_call(void) {
     error_exit(SYNTAX_ERR);
   }
 
-  Expression *node = calloc(1, sizeof(Expression));
-  FnCall *call = calloc(1, sizeof(FnCall));
-
-  if (node == NULL || call == NULL) {
-    free(node);
-    free(call);
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
+  FnCall *call = checked_calloc(1, sizeof(FnCall));
 
   node->kind = FunctionCallExpression;
   node->data.call = call;
@@ -481,10 +471,7 @@ static Expression *parse_function_call(void) {
 
   FnArg *arg_tail = NULL;
   while (true) {
-    FnArg *arg = malloc(sizeof(FnArg));
-    if (arg == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
+    FnArg *arg = checked_malloc(sizeof(FnArg));
     arg->arg = parse_expression();
     arg->next = NULL;
 
@@ -713,11 +700,7 @@ Expression *parse_expression(void) {
 
 /* Creates leaf expression (literals) */
 Expression *create_leaf_expression(StackItem item) {
-  Expression *node = calloc(1, sizeof(Expression));
-
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
   /* Assign literal type */
   switch (item.token_type) {
@@ -773,23 +756,14 @@ Expression *create_unary_expression(TokenType op, Expression *operand) {
     error_exit(SYNTAX_ERR);
   }
 
-  Expression *node = calloc(1, sizeof(Expression));
-
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
   /* Assign operator */
   node->kind = (op == SYMBOL_MINUS)  ? UnaryNeg
                : (op == SYMBOL_PLUS) ? UnaryPos
                                      : UnaryNot;
 
-  node->data.unary = malloc(sizeof(UnaryExpression));
-
-  if (node->data.unary == NULL) {
-    free(node);
-    error_exit(INTERNAL_ERR);
-  }
+  node->data.unary = checked_malloc(sizeof(UnaryExpression));
 
   node->data.unary->operand = operand;
 
@@ -799,11 +773,7 @@ Expression *create_unary_expression(TokenType op, Expression *operand) {
 /* Creates an expression with a binary operator */
 Expression *create_binary_expression(TokenType op, Expression *left,
                                      Expression *right) {
-  Expression *node = calloc(1, sizeof(Expression));
-
-  if (node == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  Expression *node = checked_calloc(1, sizeof(Expression));
 
   /* Assign operator */
   switch (op) {
@@ -860,12 +830,7 @@ Expression *create_binary_expression(TokenType op, Expression *left,
     error_exit(SYNTAX_ERR);
   }
 
-  node->data.binary = malloc(sizeof(BinaryExpression));
-
-  if (node->data.binary == NULL) {
-    free(node);
-    error_exit(INTERNAL_ERR);
-  }
+  node->data.binary = checked_malloc(sizeof(BinaryExpression));
 
   node->data.binary->a = left;
   node->data.binary->b = right;

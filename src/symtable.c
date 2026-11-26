@@ -162,12 +162,8 @@ uint32_t new_scope(uint32_t parent) {
 
   if (id + 1 > table.scope_capacity) {
     table.scope_capacity *= 2;
-    Scope *new_scopes =
-        realloc(table.scopes, sizeof(Scope) * table.scope_capacity);
-    if (new_scopes == NULL) {
-      error_exit(INTERNAL_ERR);
-    }
-    table.scopes = new_scopes;
+    table.scopes =
+        checked_realloc(table.scopes, sizeof(Scope) * table.scope_capacity);
   }
 
   table.scopes[id].parent = parent;
@@ -196,10 +192,7 @@ uint32_t get_scope_depth(uint32_t scope_id) {
 
 void init_symtable() {
   table.scope_capacity = SYMTABLE_INIT_CAP;
-  table.scopes = malloc(table.scope_capacity * sizeof(Scope));
-  if (table.scopes == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
+  table.scopes = checked_malloc(table.scope_capacity * sizeof(Scope));
 
   // assert that this is the first scope
   if (new_scope(ROOT_SCOPE) != ROOT_SCOPE) {

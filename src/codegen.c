@@ -430,15 +430,9 @@ static void translate_instruction(const IRInstruction *instruction,
                      ? strlen(instruction->arg2.value.string_value) * 4 + 16
                      : 256;
 
-  char *res = malloc(res_sz);
-  char *arg1 = malloc(a1_sz);
-  char *arg2 = malloc(a2_sz);
-  if (!res || !arg1 || !arg2) {
-    free(res);
-    free(arg1);
-    free(arg2);
-    return;
-  }
+  char *res = checked_malloc(res_sz);
+  char *arg1 = checked_malloc(a1_sz);
+  char *arg2 = checked_malloc(a2_sz);
 
   translate_operand(&instruction->result, res_sz, res);
   translate_operand(&instruction->arg1, a1_sz, arg1);

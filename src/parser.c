@@ -116,14 +116,6 @@ Token *peek_nth_token(uint32_t n) {
   return t;
 }
 
-void *checked_malloc(long size) {
-  void *allocation = malloc(size);
-  if (allocation == NULL) {
-    error_exit(INTERNAL_ERR);
-  }
-  return allocation;
-}
-
 void assert_token_type(Token *token, TokenType expected) {
   if (token->type != expected) {
     error_at(SYNTAX_ERR, token->line, token->column, "Expected %s got %s\n",
@@ -268,7 +260,7 @@ Statement *parse_declaration() {
 
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = strdup(token->attribute);
+  char *id = checked_strdup(token->attribute);
   ExpressionType type = parse_maybe_type();
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
@@ -286,7 +278,7 @@ Statement *parse_declaration() {
 Statement *parse_assignment() {
   Token *id_token = next_token();
   assert_token_type(id_token, TOKEN_IDENTIFIER);
-  char *id = strdup(id_token->attribute);
+  char *id = checked_strdup(id_token->attribute);
 
   assert_token_type(next_token(), SYMBOL_ASSIGN);
 
@@ -457,7 +449,7 @@ FnParam *parse_params() {
     tail->next = NULL;
 
     assert_token_type(token, TOKEN_IDENTIFIER);
-    param->dec.symbol = strdup(token->attribute);
+    param->dec.symbol = checked_strdup(token->attribute);
 
     token = next_token();
     assert_token_type(token, SYMBOL_DOUBLE_DOTS);
@@ -505,7 +497,7 @@ FnDef *parse_fn_def() {
   assert_token_type(token, KEYWORD_DEF);
   token = next_token();
   assert_token_type(token, TOKEN_IDENTIFIER);
-  char *id = strdup(token->attribute);
+  char *id = checked_strdup(token->attribute);
 
   FnParam *params = parse_params();
   ExpressionType return_type = parse_maybe_type();
