@@ -5,7 +5,7 @@
  * Autoři:  xlapkam00 - Matej Lapka
  */
 
-#include "bvs.h"
+#include "bst.h"
 #include "error.h"
 #include <stdlib.h>
 #include <string.h>

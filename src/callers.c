@@ -5,7 +5,7 @@
  * Autoři:  xsedmim00 - Matyáš Sedmidubský
  */
 
-#include "bvs.h"
+#include "bst.h"
 #include "callers.h"
 #include "error.h"
 #include <stdlib.h>

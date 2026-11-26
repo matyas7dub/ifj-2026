@@ -8,7 +8,7 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
 
-#include "bvs.h"
+#include "bst.h"
 #include "expression.h"
 #include "parser.h"
 #include <stdbool.h>
