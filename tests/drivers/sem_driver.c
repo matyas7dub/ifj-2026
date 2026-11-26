@@ -7,7 +7,7 @@
 // Errors abort via error_exit() before anything is printed.
 
 #include "ast_dump.h"
-#include "bvs.h"
+#include "bst.h"
 #include "callers.h"
 #include "error.h"
 #include "parser.h"

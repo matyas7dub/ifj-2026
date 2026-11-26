@@ -1,5 +1,9 @@
 ifj-compiler
-IFJ26_examples.zip
+compile_commands.json
+*.zip
+build/
 .vs/
 .cache/
-compile_commands.json
+.pytest_cache/
+__pycache__/
+.venv/

@@ -5,7 +5,7 @@
  * Autoři:  xsedmim00 - Matyáš Sedmidubský
  */
 
-#include "bvs.h"
+#include "bst.h"
 #include "error.h"
 #include "expression.h"
 #include "parser.h"
